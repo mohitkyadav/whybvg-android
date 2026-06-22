@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mohitkyadav.whyberlin.core.AppLanguage
@@ -79,7 +80,8 @@ fun StopCard(
                 fontWeight = FontWeight.Bold,
                 fontSize = 13.sp,
                 maxLines = 1,
-                modifier = Modifier.weight(1f, fill = false),
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
             )
             Format.distance(state.stop.distance)?.let { dist ->
                 Spacer(Modifier.width(6.dp))
@@ -95,7 +97,7 @@ fun StopCard(
                     Text(dist, color = palette.bvgInk, fontFamily = FiraMono, fontWeight = FontWeight.Medium, fontSize = 10.sp)
                 }
             }
-            Spacer(Modifier.weight(1f))
+            Spacer(Modifier.width(8.dp))
             Freshness(state)
         }
 
