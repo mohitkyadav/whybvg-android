@@ -20,6 +20,7 @@ import androidx.glance.LocalSize
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
+import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.provideContent
 import androidx.glance.layout.ContentScale
@@ -45,6 +46,10 @@ private const val LED = 0xFFFFB000.toInt()
 private const val ERROR = 0xFFFCA5A5.toInt()
 
 class WhyberlinWidget : GlanceAppWidget() {
+    // Render the bitmap at the widget's actual size (not the min), so the
+    // dotted font is crisp and correctly sized instead of upscaled.
+    override val sizeMode = SizeMode.Exact
+
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val prefs = Settings.prefs(context)
         val stop = Settings.stops(prefs).firstOrNull()
