@@ -1,41 +1,47 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+
 package com.mohitkyadav.whyberlin.ui
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mohitkyadav.whyberlin.core.AppLanguage
@@ -46,6 +52,8 @@ import com.mohitkyadav.whyberlin.core.SettingsStore
 import com.mohitkyadav.whyberlin.core.Stop
 import com.mohitkyadav.whyberlin.core.Theme
 import kotlinx.coroutines.delay
+import sh.calvin.reorderable.ReorderableColumn
+import kotlin.math.roundToInt
 
 @Composable
 fun SettingsScreen(settings: SettingsStore) {
@@ -54,76 +62,53 @@ fun SettingsScreen(settings: SettingsStore) {
         modifier = Modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(22.dp),
     ) {
-        // Appearance
         Section(tr(L.Key.THEME)) {
-            SegRow(
+            Segmented(
                 options = listOf(
                     Theme.SYSTEM to tr(L.Key.THEME_SYSTEM),
                     Theme.LIGHT to tr(L.Key.THEME_LIGHT),
                     Theme.DARK to tr(L.Key.THEME_DARK),
                 ),
                 selected = settings.theme,
-                onSelect = { settings.updateTheme(it) },
+                onSelect = settings::updateTheme,
             )
         }
+
         Section(tr(L.Key.LANGUAGE)) {
-            SegRow(
+            Segmented(
                 options = listOf(
                     AppLanguage.EN to "English",
                     AppLanguage.DE to "Deutsch",
                     AppLanguage.PT to "Português",
                 ),
                 selected = settings.language,
-                onSelect = { settings.updateLanguage(it) },
+                onSelect = settings::updateLanguage,
             )
         }
 
-        // Behaviour
         Section(tr(L.Key.REFRESH_INTERVAL)) {
-            SegRow(
+            Segmented(
                 options = Settings.REFRESH_PRESETS.map { it to refreshLabel(it) },
                 selected = settings.refreshMs,
-                onSelect = { settings.updateRefreshMs(it) },
+                onSelect = settings::updateRefreshMs,
             )
         }
-        Section(tr(L.Key.MAX_DEPARTURES)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                StepButton(Icons.Filled.Remove) { settings.updateMaxRows(settings.maxRows - 1) }
-                Text("${settings.maxRows}", color = palette.ink, fontFamily = FiraMono, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                StepButton(Icons.Filled.Add) { settings.updateMaxRows(settings.maxRows + 1) }
-            }
+
+        Section("${tr(L.Key.MAX_DEPARTURES)}: ${settings.maxRows}") {
+            Slider(
+                value = settings.maxRows.toFloat(),
+                onValueChange = { settings.updateMaxRows(it.roundToInt()) },
+                valueRange = Settings.MAX_ROWS_RANGE.first.toFloat()..Settings.MAX_ROWS_RANGE.last.toFloat(),
+                steps = (Settings.MAX_ROWS_RANGE.last - Settings.MAX_ROWS_RANGE.first - 1),
+            )
         }
 
-        // Add stop
         Section(tr(L.Key.ADD_STOP)) { AddStopSection(settings) }
 
-        // Favourites
-        Section("${tr(L.Key.YOUR_STOPS)} (${settings.favourites.size})", trailing = {
-            if (settings.favourites.map { it.id } != Settings.defaultStops.map { it.id }) {
-                Text(
-                    tr(L.Key.RESET), color = palette.bvg, fontFamily = FiraSans, fontWeight = FontWeight.Bold, fontSize = 13.sp,
-                    modifier = Modifier.clickable { settings.resetFavourites() },
-                )
-            }
-        }) {
-            if (settings.favourites.isEmpty()) {
-                Text(tr(L.Key.NO_FAVOURITES), color = palette.inkMuted, fontFamily = FiraSans, fontSize = 13.sp)
-            }
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                settings.favourites.forEach { stop ->
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                        Text(stop.name, color = palette.ink, fontFamily = FiraSans, fontSize = 14.sp, maxLines = 1, modifier = Modifier.weight(1f))
-                        Icon(
-                            Icons.Filled.Close, tr(L.Key.REMOVE), tint = palette.lateHard,
-                            modifier = Modifier.size(20.dp).clickable { settings.removeFavourite(stop.id) },
-                        )
-                    }
-                }
-            }
-        }
+        FavouritesSection(settings)
     }
 }
 
@@ -134,100 +119,120 @@ private fun AddStopSection(settings: SettingsStore) {
     var results by remember { mutableStateOf<List<Stop>>(emptyList()) }
     var searching by remember { mutableStateOf(false) }
 
-    LaunchedEffectQuery(query) {
+    LaunchedEffect(query) {
         val q = query.trim()
-        if (q.length < 2) { results = emptyList(); searching = false; return@LaunchedEffectQuery }
+        if (q.length < 2) { results = emptyList(); searching = false; return@LaunchedEffect }
         searching = true
         delay(300)
         results = try { ApiClient().searchStops(q) } catch (e: Exception) { emptyList() }
         searching = false
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },
-            placeholder = { Text(tr(L.Key.SEARCH_PLACEHOLDER), color = palette.inkFaint, fontFamily = FiraSans, fontSize = 14.sp) },
+            placeholder = { Text(tr(L.Key.SEARCH_PLACEHOLDER)) },
             singleLine = true,
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            colors = TextFieldDefaults.colors(
-                focusedContainerColor = palette.board,
-                unfocusedContainerColor = palette.board,
-                focusedTextColor = palette.ink,
-                unfocusedTextColor = palette.ink,
-            ),
+            keyboardOptions = KeyboardOptions(),
             modifier = Modifier.fillMaxWidth(),
         )
         if (searching) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 1.6.dp, color = palette.bvg)
-                Text(tr(L.Key.SEARCHING), color = palette.inkMuted, fontFamily = FiraSans, fontSize = 13.sp)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(8.dp)) {
+                CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = palette.bvg)
+                Text(tr(L.Key.SEARCHING), color = palette.inkMuted, fontFamily = FiraSans, fontSize = 14.sp)
             }
         }
         results.forEach { stop ->
             val added = settings.isFavourite(stop.id)
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth().clickable(enabled = !added) { settings.addFavourite(stop) }.padding(vertical = 4.dp),
-            ) {
-                Text(stop.name, color = palette.ink, fontFamily = FiraSans, fontSize = 14.sp, maxLines = 1, modifier = Modifier.weight(1f))
-                Icon(
-                    if (added) Icons.Filled.Check else Icons.Filled.Add,
-                    null, tint = if (added) palette.inkFaint else palette.bvg, modifier = Modifier.size(20.dp),
+            ListItem(
+                headlineContent = { Text(stop.name, fontFamily = FiraSans, maxLines = 1) },
+                trailingContent = {
+                    Icon(
+                        if (added) Icons.Filled.Check else Icons.Filled.Add,
+                        contentDescription = null,
+                        tint = if (added) palette.inkFaint else palette.bvg,
+                    )
+                },
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                modifier = Modifier.clickableIf(!added) { settings.addFavourite(stop) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun FavouritesSection(settings: SettingsStore) {
+    val palette = LocalPalette.current
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "${tr(L.Key.YOUR_STOPS)} (${settings.favourites.size})".uppercase(),
+                color = palette.inkMuted, fontFamily = FiraSans, fontWeight = FontWeight.Bold, fontSize = 12.sp,
+                modifier = Modifier.weight(1f),
+            )
+            if (settings.favourites.map { it.id } != Settings.defaultStops.map { it.id }) {
+                TextButton(onClick = { settings.resetFavourites() }) {
+                    Text(tr(L.Key.RESET), fontFamily = FiraSans, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+        if (settings.favourites.isEmpty()) {
+            Text(tr(L.Key.NO_FAVOURITES), color = palette.inkMuted, fontFamily = FiraSans, fontSize = 14.sp)
+            return@Column
+        }
+
+        ReorderableColumn(
+            list = settings.favourites,
+            onSettle = { from, to -> settings.moveFavourite(from, to) },
+        ) { _, stop, _ ->
+            key(stop.id) {
+                ListItem(
+                    headlineContent = { Text(stop.name, fontFamily = FiraSans, fontSize = 15.sp, maxLines = 1) },
+                    leadingContent = {
+                        Icon(
+                            Icons.Filled.DragHandle,
+                            contentDescription = null,
+                            tint = palette.inkFaint,
+                            modifier = Modifier.draggableHandle(),
+                        )
+                    },
+                    trailingContent = {
+                        IconButton(onClick = { settings.removeFavourite(stop.id) }) {
+                            Icon(Icons.Filled.Delete, contentDescription = tr(L.Key.REMOVE), tint = palette.inkMuted)
+                        }
+                    },
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                 )
+                HorizontalDivider(color = palette.line)
             }
         }
     }
 }
 
 @Composable
-private fun <T> SegRow(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit) {
-    val palette = LocalPalette.current
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-        options.forEach { (value, label) ->
-            val active = value == selected
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(if (active) palette.bvg else palette.board)
-                    .border(1.dp, palette.line, RoundedCornerShape(8.dp))
-                    .clickable { onSelect(value) }
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
+private fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit) {
+    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+        options.forEachIndexed { i, (value, label) ->
+            SegmentedButton(
+                selected = value == selected,
+                onClick = { onSelect(value) },
+                shape = SegmentedButtonDefaults.itemShape(index = i, count = options.size),
             ) {
-                Text(
-                    label,
-                    color = if (active) palette.bvgInk else palette.inkSoft,
-                    fontFamily = FiraSans, fontWeight = FontWeight.Medium, fontSize = 13.sp,
-                )
+                Text(label, fontFamily = FiraSans, maxLines = 1)
             }
         }
     }
 }
 
 @Composable
-private fun StepButton(icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
-    val palette = LocalPalette.current
-    Box(
-        modifier = Modifier
-            .size(36.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .background(palette.board)
-            .border(1.dp, palette.line, RoundedCornerShape(8.dp))
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(icon, null, tint = palette.ink, modifier = Modifier.size(18.dp))
-    }
-}
-
-@Composable
-private fun Section(title: String, trailing: @Composable () -> Unit = {}, content: @Composable () -> Unit) {
+private fun Section(title: String, content: @Composable () -> Unit) {
     val palette = LocalPalette.current
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(title.uppercase(), color = palette.inkMuted, fontFamily = FiraSans, fontWeight = FontWeight.Bold, fontSize = 11.sp, modifier = Modifier.weight(1f))
-            trailing()
-        }
+        Text(
+            title.uppercase(),
+            color = palette.inkMuted, fontFamily = FiraSans, fontWeight = FontWeight.Bold, fontSize = 12.sp,
+        )
         content()
     }
 }
@@ -237,8 +242,5 @@ private fun refreshLabel(ms: Int): String {
     return if (s < 60) "${s}s" else "${s / 60}m"
 }
 
-/** Tiny wrapper so the query effect re-keys on the query string. */
-@Composable
-private fun LaunchedEffectQuery(key: String, block: suspend () -> Unit) {
-    androidx.compose.runtime.LaunchedEffect(key) { block() }
-}
+private fun Modifier.clickableIf(enabled: Boolean, onClick: () -> Unit): Modifier =
+    if (enabled) this.clickable(onClick = onClick) else this

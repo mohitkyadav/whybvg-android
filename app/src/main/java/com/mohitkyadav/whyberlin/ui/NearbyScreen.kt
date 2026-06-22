@@ -40,8 +40,6 @@ import androidx.core.content.ContextCompat
 import com.mohitkyadav.whyberlin.core.ApiClient
 import com.mohitkyadav.whyberlin.core.L
 import com.mohitkyadav.whyberlin.core.SettingsStore
-import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.launch
 
 private sealed interface NearbyState {
@@ -57,7 +55,6 @@ fun NearbyScreen(settings: SettingsStore, board: BoardViewModel) {
     val palette = LocalPalette.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val hazeState = remember { HazeState() }
     var state by remember { mutableStateOf<NearbyState>(NearbyState.Idle) }
 
     fun locate() {
@@ -96,7 +93,7 @@ fun NearbyScreen(settings: SettingsStore, board: BoardViewModel) {
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 96.dp),
                     verticalItemSpacing = 16.dp,
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    modifier = Modifier.fillMaxSize().hazeSource(hazeState),
+                    modifier = Modifier.fillMaxSize(),
                 ) {
                     itemsIndexed(board.order, key = { _, s -> s.id }) { _, stop ->
                         val st = board.states[stop.id]
@@ -106,7 +103,7 @@ fun NearbyScreen(settings: SettingsStore, board: BoardViewModel) {
                     }
                 }
                 Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 18.dp)) {
-                    ModeFilterBar(settings.modeFilter, { settings.toggleMode(it) }, { settings.clearModes() }, hazeState)
+                    ModeFilterBar(settings.modeFilter, { settings.toggleMode(it) }, { settings.clearModes() })
                 }
             }
             is NearbyState.Locating -> StateMessage(Icons.Filled.MyLocation, tr(L.Key.LOCATING), loading = true)

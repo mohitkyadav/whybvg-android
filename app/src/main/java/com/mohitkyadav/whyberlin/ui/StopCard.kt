@@ -52,9 +52,12 @@ fun StopCard(
     onRetry: () -> Unit,
 ) {
     val palette = LocalPalette.current
-    val now = LocalClock.current
-    val rows = DeparturePipeline.boardRows(state.departures, now, modes, maxRows)
-    val warnings = Warnings.extract(state.departures)
+    val minute = LocalMinute.current
+    // Memoized so scrolling/per-second ticks don't re-run the pipeline.
+    val rows = remember(state.departures, modes, maxRows, minute) {
+        DeparturePipeline.boardRows(state.departures, minute, modes, maxRows)
+    }
+    val warnings = remember(state.departures) { Warnings.extract(state.departures) }
 
     Column(
         modifier = Modifier

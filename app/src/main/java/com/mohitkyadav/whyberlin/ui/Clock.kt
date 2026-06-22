@@ -11,7 +11,12 @@ import java.time.Instant
 // countdowns and "updated Xs ago" stay live. Read it inside small composables
 // (rows / freshness) so only those re-render each second, not the whole grid.
 
+// Per-second "now" — read ONLY by the small "updated Xs ago" label.
 val LocalClock = compositionLocalOf { Instant.now() }
+
+// Changes only when the minute rolls over — read by countdowns and the pipeline,
+// so cards/rows don't recompose every second (keeps scrolling smooth).
+val LocalMinute = compositionLocalOf { Instant.now() }
 
 @Composable
 fun rememberNowTicker(): State<Instant> = produceState(initialValue = Instant.now()) {

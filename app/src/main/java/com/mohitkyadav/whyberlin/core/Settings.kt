@@ -102,6 +102,20 @@ object Settings {
         if (!p.contains(K_STOPS)) setStops(p, defaultStops)
     }
 
+    // Per-widget chosen stop (keyed by appWidgetId).
+    fun widgetStop(p: SharedPreferences, appWidgetId: Int): Stop? {
+        val id = p.getString("widget.$appWidgetId.id", null) ?: return null
+        val name = p.getString("widget.$appWidgetId.name", null) ?: id
+        return Stop(id, name)
+    }
+
+    fun setWidgetStop(p: SharedPreferences, appWidgetId: Int, stop: Stop) {
+        p.edit()
+            .putString("widget.$appWidgetId.id", stop.id)
+            .putString("widget.$appWidgetId.name", stop.name)
+            .apply()
+    }
+
     fun clampMaxRows(v: Int) = v.coerceIn(MAX_ROWS_RANGE)
     fun clampRefreshMs(v: Int) = maxOf(MIN_REFRESH_MS, v)
 
@@ -146,6 +160,14 @@ class SettingsStore(context: Context) {
     }
 
     fun isFavourite(id: String) = favourites.any { it.id == id }
+
+    fun moveFavourite(from: Int, to: Int) {
+        val list = favourites.toMutableList()
+        if (from !in list.indices || to !in list.indices) return
+        list.add(to, list.removeAt(from))
+        favourites = list
+        Settings.setStops(p, list)
+    }
 
     fun resetFavourites() {
         favourites = Settings.defaultStops

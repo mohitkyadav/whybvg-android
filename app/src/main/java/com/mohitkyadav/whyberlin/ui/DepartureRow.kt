@@ -5,7 +5,6 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -26,6 +25,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mohitkyadav.whyberlin.core.AppLanguage
@@ -39,7 +39,6 @@ import com.mohitkyadav.whyberlin.core.L
 @Composable
 fun DepartureRow(row: BoardRow, language: AppLanguage) {
     val palette = LocalPalette.current
-    val now = LocalClock.current
     val dep = row.departure
 
     Row(
@@ -57,8 +56,8 @@ fun DepartureRow(row: BoardRow, language: AppLanguage) {
                 fontWeight = FontWeight.Bold,
                 fontSize = 16.sp,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 textDecoration = if (dep.cancelled) TextDecoration.LineThrough else null,
-                modifier = Modifier.basicMarquee(),
             )
             MetaLine(row, language)
         }
@@ -102,7 +101,7 @@ private fun delayText(delaySeconds: Int?, cancelled: Boolean, palette: com.mohit
 @Composable
 private fun CountdownColumn(row: BoardRow) {
     val palette = LocalPalette.current
-    val now = LocalClock.current
+    val now = LocalMinute.current
     val dep = row.departure
 
     Column(

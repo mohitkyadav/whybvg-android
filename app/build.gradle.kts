@@ -17,10 +17,21 @@ android {
         versionName = "1.0"
     }
 
+    signingConfigs {
+        create("release") {
+            storeFile = file("whyberlin-release.jks")
+            storePassword = "whyberlin"
+            keyAlias = "whyberlin"
+            keyPassword = "whyberlin"
+        }
+    }
+
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = signingConfigs.getByName("release")
         }
     }
 
@@ -58,6 +69,7 @@ dependencies {
     implementation("androidx.glance:glance-appwidget:1.1.1")
 
     implementation("dev.chrisbanes.haze:haze:1.3.1")
+    implementation("sh.calvin.reorderable:reorderable:2.4.3")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
 }

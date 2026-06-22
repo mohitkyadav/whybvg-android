@@ -19,12 +19,16 @@ import androidx.glance.LocalContext
 import androidx.glance.LocalSize
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
+import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.provideContent
 import androidx.glance.layout.ContentScale
 import androidx.glance.layout.fillMaxSize
+import androidx.glance.state.PreferencesGlanceStateDefinition
+import androidx.glance.appwidget.state.getAppWidgetState
+import androidx.datastore.preferences.core.stringPreferencesKey
 import com.mohitkyadav.whyberlin.MainActivity
 import com.mohitkyadav.whyberlin.R
 import com.mohitkyadav.whyberlin.core.ApiClient
@@ -36,6 +40,9 @@ import com.mohitkyadav.whyberlin.core.Settings
 import com.mohitkyadav.whyberlin.core.Stop
 import com.mohitkyadav.whyberlin.core.pillColor
 import java.time.Instant
+
+internal val WIDGET_STOP_ID = stringPreferencesKey("stopId")
+internal val WIDGET_STOP_NAME = stringPreferencesKey("stopName")
 
 private const val MAX_ROWS = 4
 private const val BOARD = 0xFF0B0B0E.toInt()
@@ -51,8 +58,13 @@ class WhyberlinWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val prefs = Settings.prefs(context)
-        val stop = Settings.stops(prefs).firstOrNull()
+        val sp = Settings.prefs(context)
+        // Per-widget choice from Glance state (race-free); fall back to the
+        // SharedPreferences copy, then to the first favourite.
+        val state = getAppWidgetState(context, PreferencesGlanceStateDefinition, id)
+        val stop = state[WIDGET_STOP_ID]?.let { Stop(it, state[WIDGET_STOP_NAME] ?: it) }
+            ?: Settings.widgetStop(sp, GlanceAppWidgetManager(context).getAppWidgetId(id))
+            ?: Settings.stops(sp).firstOrNull()
         var departures: List<Departure> = emptyList()
         var failed = false
         if (stop != null) {

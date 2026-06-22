@@ -1,5 +1,6 @@
 package com.mohitkyadav.whyberlin.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
@@ -35,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mohitkyadav.whyberlin.core.L
 import com.mohitkyadav.whyberlin.core.SettingsStore
+import com.mohitkyadav.whyberlin.core.Theme
 import com.mohitkyadav.whyberlin.core.palette
 
 enum class Section { BOARD, NEARBY }
@@ -47,22 +49,37 @@ fun App() {
     val nearbyVM: BoardViewModel = viewModel(key = "nearby")
 
     val systemDark = isSystemInDarkTheme()
+    val dark = when (settings.theme) {
+        Theme.DARK -> true
+        Theme.LIGHT -> false
+        Theme.SYSTEM -> systemDark
+    }
     val palette = settings.theme.palette(systemDark)
     val now by rememberNowTicker()
+    // Derived value that only changes on minute boundaries.
+    val minute = remember(now.epochSecond / 60) { now }
 
     var section by remember { mutableStateOf(Section.BOARD) }
     var showSettings by remember { mutableStateOf(false) }
+
+    // System back: Settings → board; Nearby → board; board → exit (default).
+    BackHandler(enabled = showSettings || section == Section.NEARBY) {
+        if (showSettings) showSettings = false else section = Section.BOARD
+    }
 
     CompositionLocalProvider(
         LocalPalette provides palette,
         LocalLang provides settings.language,
         LocalClock provides now,
+        LocalMinute provides minute,
     ) {
-        Box(Modifier.fillMaxSize().background(palette.board)) {
-            if (showSettings) {
-                SettingsHost(settings, onClose = { showSettings = false })
-            } else {
-                MainHost(settings, section, boardVM, nearbyVM, { section = it }, { showSettings = true })
+        WhyberlinMaterialTheme(palette, dark) {
+            Box(Modifier.fillMaxSize().background(palette.board)) {
+                if (showSettings) {
+                    SettingsHost(settings, onClose = { showSettings = false })
+                } else {
+                    MainHost(settings, section, boardVM, nearbyVM, { section = it }, { showSettings = true })
+                }
             }
         }
     }
@@ -103,8 +120,8 @@ private fun MainHost(
         // covers a chip, and clears the gesture nav bar.
         FloatingActionButton(
             onClick = { onSection(if (section == Section.NEARBY) Section.BOARD else Section.NEARBY) },
-            containerColor = palette.panel,
-            contentColor = palette.ink,
+            containerColor = palette.bvg,
+            contentColor = palette.bvgInk,
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .navigationBarsPadding()
