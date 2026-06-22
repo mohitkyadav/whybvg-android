@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="board_dark">#0b0b0e</color>
+    <color name="board_light">#e9e5dd</color>
+    <color name="bvg_yellow">#f0d722</color>
+</resources>
