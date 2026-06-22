@@ -34,6 +34,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.HazeStyle
+import dev.chrisbanes.haze.HazeTint
+import dev.chrisbanes.haze.hazeEffect
 import com.mohitkyadav.whyberlin.core.L
 import com.mohitkyadav.whyberlin.core.Line
 import com.mohitkyadav.whyberlin.core.TransitProduct
@@ -103,16 +107,28 @@ fun ModeFilterBar(
     selected: List<TransitProduct>,
     onToggle: (TransitProduct) -> Unit,
     onClear: () -> Unit,
+    hazeState: HazeState? = null,
 ) {
     val palette = LocalPalette.current
     val order = listOf(
         TransitProduct.SUBURBAN, TransitProduct.SUBWAY, TransitProduct.TRAM,
         TransitProduct.BUS, TransitProduct.REGIONAL, TransitProduct.EXPRESS, TransitProduct.FERRY,
     )
+    val base = Modifier.clip(CircleShape)
+    val frosted = if (hazeState != null) {
+        base.hazeEffect(
+            state = hazeState,
+            style = HazeStyle(
+                backgroundColor = palette.board,
+                tint = HazeTint(palette.panel.copy(alpha = 0.35f)),
+                blurRadius = 24.dp,
+            ),
+        )
+    } else {
+        base.background(palette.panel.copy(alpha = 0.92f))
+    }
     Row(
-        modifier = Modifier
-            .clip(CircleShape)
-            .background(palette.panel.copy(alpha = 0.92f))
+        modifier = frosted
             .border(1.dp, palette.lineStrong, CircleShape)
             .padding(6.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),

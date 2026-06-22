@@ -57,5 +57,7 @@ dependencies {
 
     implementation("androidx.glance:glance-appwidget:1.1.1")
 
+    implementation("dev.chrisbanes.haze:haze:1.3.1")
+
     debugImplementation("androidx.compose.ui:ui-tooling")
 }

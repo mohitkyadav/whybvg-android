@@ -24,6 +24,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -32,10 +33,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mohitkyadav.whyberlin.core.L
 import com.mohitkyadav.whyberlin.core.SettingsStore
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
 
 @Composable
 fun BoardScreen(settings: SettingsStore, board: BoardViewModel, onAddStop: () -> Unit) {
     val palette = LocalPalette.current
+    val hazeState = remember { HazeState() }
 
     LaunchedEffect(settings.favourites, settings.refreshMs) {
         board.sync(settings.favourites, settings.refreshMs)
@@ -51,7 +55,7 @@ fun BoardScreen(settings: SettingsStore, board: BoardViewModel, onAddStop: () ->
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 96.dp),
                 verticalItemSpacing = 16.dp,
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().hazeSource(hazeState),
             ) {
                 itemsIndexed(board.order, key = { _, s -> s.id }) { _, stop ->
                     val st = board.states[stop.id]
@@ -80,6 +84,7 @@ fun BoardScreen(settings: SettingsStore, board: BoardViewModel, onAddStop: () ->
                 selected = settings.modeFilter,
                 onToggle = { settings.toggleMode(it) },
                 onClear = { settings.clearModes() },
+                hazeState = hazeState,
             )
         }
     }
