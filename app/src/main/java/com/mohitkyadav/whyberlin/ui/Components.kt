@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -59,24 +60,38 @@ fun Wordmark(fontSize: Int = 20) {
     )
 }
 
-/** Colored line pill, e.g. "U2" on blue, "250" on purple (§8). */
+/** Colored line badge in a fixed-width column so destinations line up across
+ *  rows. Bus lines get a true circle; everything else a rounded rect (§8). */
 @Composable
 fun LineBadge(line: Line) {
     val pc = line.pillColor()
-    Box(
-        modifier = Modifier
-            .clip(RoundedCornerShape(6.dp))
-            .background(pc.bg)
-            .padding(horizontal = 8.dp, vertical = 3.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = line.name ?: "—",
-            color = pc.fg,
-            fontFamily = FiraSans,
-            fontWeight = FontWeight.Bold,
-            fontSize = 13.sp,
-        )
+    Box(modifier = Modifier.width(52.dp), contentAlignment = Alignment.CenterStart) {
+        if (line.product == "bus") {
+            Box(
+                modifier = Modifier.size(28.dp).clip(CircleShape).background(pc.bg),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = line.name ?: "—",
+                    color = pc.fg, fontFamily = FiraSans, fontWeight = FontWeight.Bold,
+                    fontSize = 11.sp, maxLines = 1,
+                )
+            }
+        } else {
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(pc.bg)
+                    .padding(horizontal = 8.dp, vertical = 3.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = line.name ?: "—",
+                    color = pc.fg, fontFamily = FiraSans, fontWeight = FontWeight.Bold,
+                    fontSize = 13.sp, maxLines = 1,
+                )
+            }
+        }
     }
 }
 
