@@ -3,39 +3,42 @@ package com.mohitkyadav.whyberlin.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.automirrored.filled.List
-import androidx.compose.material3.CenterAlignedTopAppBar
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.mohitkyadav.whyberlin.core.L
 import com.mohitkyadav.whyberlin.core.SettingsStore
 import com.mohitkyadav.whyberlin.core.palette
 
 enum class Section { BOARD, NEARBY }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun App() {
     val context = LocalContext.current
@@ -55,24 +58,18 @@ fun App() {
         LocalLang provides settings.language,
         LocalClock provides now,
     ) {
-        if (showSettings) {
-            SettingsScaffold(settings, onClose = { showSettings = false })
-        } else {
-            MainScaffold(
-                settings = settings,
-                section = section,
-                boardVM = boardVM,
-                nearbyVM = nearbyVM,
-                onSection = { section = it },
-                onOpenSettings = { showSettings = true },
-            )
+        Box(Modifier.fillMaxSize().background(palette.board)) {
+            if (showSettings) {
+                SettingsHost(settings, onClose = { showSettings = false })
+            } else {
+                MainHost(settings, section, boardVM, nearbyVM, { section = it }, { showSettings = true })
+            }
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun MainScaffold(
+private fun MainHost(
     settings: SettingsStore,
     section: Section,
     boardVM: BoardViewModel,
@@ -81,73 +78,79 @@ private fun MainScaffold(
     onOpenSettings: () -> Unit,
 ) {
     val palette = LocalPalette.current
-    Scaffold(
-        containerColor = palette.board,
-        topBar = {
-            CenterAlignedTopAppBar(
-                title = { Wordmark() },
-                colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
-                    containerColor = Color.Transparent,
-                ),
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize()) {
+            TopBar(
+                center = { Wordmark() },
                 actions = {
                     IconButton(onClick = {
                         if (section == Section.BOARD) boardVM.refreshAll() else nearbyVM.refreshAll()
-                    }) {
-                        Icon(Icons.Filled.Refresh, "Refresh", tint = palette.ink)
-                    }
+                    }) { Icon(Icons.Filled.Refresh, "Refresh", tint = palette.ink) }
                     IconButton(onClick = onOpenSettings) {
-                        Icon(Icons.Filled.Settings, tr(com.mohitkyadav.whyberlin.core.L.Key.SETTINGS), tint = palette.ink)
+                        Icon(Icons.Filled.Settings, tr(L.Key.SETTINGS), tint = palette.ink)
                     }
                 },
             )
-        },
-        floatingActionButton = {
-            FloatingActionButton(
-                onClick = { onSection(if (section == Section.NEARBY) Section.BOARD else Section.NEARBY) },
-                containerColor = palette.panel,
-                contentColor = palette.ink,
-            ) {
-                Icon(
-                    if (section == Section.NEARBY) Icons.AutoMirrored.Filled.List else Icons.Filled.LocationOn,
-                    null,
-                )
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                when (section) {
+                    Section.BOARD -> BoardScreen(settings, boardVM, onAddStop = onOpenSettings)
+                    Section.NEARBY -> NearbyScreen(settings, nearbyVM)
+                }
             }
-        },
-    ) { inner ->
-        Box(Modifier.fillMaxSize().padding(inner)) {
-            when (section) {
-                Section.BOARD -> BoardScreen(settings, boardVM, onAddStop = onOpenSettings)
-                Section.NEARBY -> NearbyScreen(settings, nearbyVM)
-            }
+        }
+
+        // Floating section toggle — sits ABOVE the filter pill so it never
+        // covers a chip, and clears the gesture nav bar.
+        FloatingActionButton(
+            onClick = { onSection(if (section == Section.NEARBY) Section.BOARD else Section.NEARBY) },
+            containerColor = palette.panel,
+            contentColor = palette.ink,
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .navigationBarsPadding()
+                .padding(end = 16.dp, bottom = 86.dp),
+        ) {
+            Icon(if (section == Section.NEARBY) Icons.AutoMirrored.Filled.List else Icons.Filled.LocationOn, null)
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SettingsScaffold(settings: SettingsStore, onClose: () -> Unit) {
+private fun SettingsHost(settings: SettingsStore, onClose: () -> Unit) {
     val palette = LocalPalette.current
-    Scaffold(
-        containerColor = palette.board,
-        topBar = {
-            CenterAlignedTopAppBar(
-                title = {
-                    Text(
-                        tr(com.mohitkyadav.whyberlin.core.L.Key.SETTINGS),
-                        color = palette.ink, fontFamily = FiraSans, fontWeight = FontWeight.Bold,
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = onClose) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, tr(com.mohitkyadav.whyberlin.core.L.Key.DONE), tint = palette.ink)
-                    }
-                },
-                colors = TopAppBarDefaults.centerAlignedTopAppBarColors(containerColor = Color.Transparent),
-            )
-        },
-    ) { inner ->
-        Box(Modifier.fillMaxSize().padding(inner).background(palette.board)) {
+    Column(Modifier.fillMaxSize()) {
+        TopBar(
+            navigation = {
+                IconButton(onClick = onClose) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, tr(L.Key.DONE), tint = palette.ink)
+                }
+            },
+            center = {
+                Text(tr(L.Key.SETTINGS), color = palette.ink, fontFamily = FiraSans, fontWeight = FontWeight.Bold)
+            },
+        )
+        Box(Modifier.weight(1f).fillMaxWidth().navigationBarsPadding()) {
             SettingsScreen(settings)
         }
+    }
+}
+
+/** Slim top bar: just the status-bar inset + a 48dp row. No bulky app-bar. */
+@Composable
+private fun TopBar(
+    center: @Composable () -> Unit,
+    navigation: @Composable () -> Unit = {},
+    actions: @Composable () -> Unit = {},
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .statusBarsPadding()
+            .height(48.dp)
+            .padding(horizontal = 4.dp),
+    ) {
+        Box(Modifier.align(Alignment.Center)) { center() }
+        Row(Modifier.align(Alignment.CenterStart), verticalAlignment = Alignment.CenterVertically) { navigation() }
+        Row(Modifier.align(Alignment.CenterEnd), verticalAlignment = Alignment.CenterVertically) { actions() }
     }
 }

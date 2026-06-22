@@ -29,14 +29,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import com.mohitkyadav.whyberlin.core.L
 import com.mohitkyadav.whyberlin.core.Line
 import com.mohitkyadav.whyberlin.core.TransitProduct
-import com.mohitkyadav.whyberlin.core.chipColor
 import com.mohitkyadav.whyberlin.core.pillColor
-import com.mohitkyadav.whyberlin.core.shortLabel
+import com.mohitkyadav.whyberlin.core.signetAsset
 
 /** "why" (yellow) + "berlin" (ink) wordmark. */
 @Composable
@@ -128,24 +130,23 @@ fun ModeFilterBar(
         for (product in order) {
             val active = selected.contains(product)
             Chip(active = active, bg = palette.bvg, activeFg = palette.bvgInk, onClick = { onToggle(product) }) {
-                Box(
-                    modifier = Modifier
-                        .size(22.dp)
-                        .clip(RoundedCornerShape(5.dp))
-                        .background(if (active) Color.Transparent else product.chipColor()),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        product.shortLabel(),
-                        color = if (active) palette.bvgInk else Color.White,
-                        fontFamily = FiraSans,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = if (product.shortLabel().length > 1) 9.sp else 13.sp,
-                    )
-                }
+                SignetImage(product.signetAsset(), Modifier.size(22.dp))
             }
         }
     }
+}
+
+/** Renders a VBB signet SVG from assets/logos via Coil. */
+@Composable
+fun SignetImage(asset: String, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    AsyncImage(
+        model = ImageRequest.Builder(context)
+            .data("file:///android_asset/logos/$asset.svg")
+            .build(),
+        contentDescription = null,
+        modifier = modifier,
+    )
 }
 
 @Composable

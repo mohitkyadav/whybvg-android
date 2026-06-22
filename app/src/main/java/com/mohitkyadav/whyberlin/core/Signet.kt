@@ -28,16 +28,36 @@ private fun fallbackColors(product: String?): Pair<Color, Color> {
     }
 }
 
-/** Short glyph label used for the mode-filter chips (Android has no SVG signets
- *  bundled yet; these read like the VBB product letters). */
-fun TransitProduct.shortLabel(): String = when (this) {
-    TransitProduct.SUBURBAN -> "S"
-    TransitProduct.SUBWAY -> "U"
-    TransitProduct.TRAM -> "T"
-    TransitProduct.BUS -> "Bus"
-    TransitProduct.FERRY -> "F"
-    TransitProduct.EXPRESS -> "EX"
-    TransitProduct.REGIONAL -> "R"
+/** Signet asset name (in assets/logos/) for a departure's product, applying the
+ *  §8 sub-type rules by line-name prefix. Null when there's no product. */
+fun signetAsset(product: String?, lineName: String?): String? {
+    if (product == null) return null
+    val name = lineName ?: ""
+    return when (product) {
+        "subway" -> "subway"
+        "suburban" -> "suburban"
+        "tram" -> if (name.startsWith("M")) "metro-tram" else "tram"
+        "bus" -> when {
+            name.startsWith("X") -> "express-bus"
+            name.startsWith("M") -> "metro-bus"
+            else -> "bus"
+        }
+        "ferry" -> "ferry"
+        "express" -> "express"
+        "regional" -> "regional"
+        else -> null
+    }
+}
+
+/** Base signet asset for a mode-filter product chip. */
+fun TransitProduct.signetAsset(): String = when (this) {
+    TransitProduct.SUBURBAN -> "suburban"
+    TransitProduct.SUBWAY -> "subway"
+    TransitProduct.TRAM -> "tram"
+    TransitProduct.BUS -> "bus"
+    TransitProduct.FERRY -> "ferry"
+    TransitProduct.EXPRESS -> "express"
+    TransitProduct.REGIONAL -> "regional"
 }
 
 /** Brand color for a product chip (its signet background). */

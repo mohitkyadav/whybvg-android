@@ -1,6 +1,9 @@
 package com.mohitkyadav.whyberlin.ui
 
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mohitkyadav.whyberlin.core.ApiClient
@@ -31,7 +34,7 @@ class BoardViewModel : ViewModel() {
     private val api = ApiClient()
 
     val states = mutableStateMapOf<String, StopState>()
-    var order = listOf<Stop>()
+    var order by mutableStateOf<List<Stop>>(emptyList())
         private set
 
     private val jobs = mutableMapOf<String, Job>()
