@@ -10,14 +10,14 @@
 }
 
 # Our @Serializable models live in core.
--keep,includedescriptorclasses class com.mohitkyadav.whyberlin.core.**$$serializer { *; }
--keepclassmembers class com.mohitkyadav.whyberlin.core.** {
+-keep,includedescriptorclasses class com.mohitkyadav.whybvg.core.**$$serializer { *; }
+-keepclassmembers class com.mohitkyadav.whybvg.core.** {
     *** Companion;
 }
--keepclasseswithmembers class com.mohitkyadav.whyberlin.core.** {
+-keepclasseswithmembers class com.mohitkyadav.whybvg.core.** {
     kotlinx.serialization.KSerializer serializer(...);
 }
 
 # Glance widget receiver + config activity are referenced from the manifest;
 # keep their entry points (the manifest keeps them, this is belt-and-braces).
--keep class com.mohitkyadav.whyberlin.widget.** { *; }
+-keep class com.mohitkyadav.whybvg.widget.** { *; }

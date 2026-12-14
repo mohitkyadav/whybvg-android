@@ -1,5 +1,101 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">whyberlin</string>
-    <string name="widget_description">Departures from your first saved stop.</string>
+    <string name="app_name" translatable="false">whybvg</string>
+
+    <!-- Tabs -->
+    <string name="tab_nearby">Nearby</string>
+    <string name="tab_map">Map</string>
+    <string name="tab_favourites">Favourites</string>
+
+    <!-- Nearby -->
+    <string name="nearby_title">Nearby departures</string>
+    <string name="locating">Finding nearby stops…</string>
+    <string name="location_needed_title">Location access needed</string>
+    <string name="location_needed_body">whybvg needs your location to find the closest stops.</string>
+    <string name="allow_location">Allow location</string>
+    <string name="open_settings">Open settings</string>
+    <string name="location_off_title">Location is off</string>
+    <string name="location_off_body">Turn on location to find the stops around you.</string>
+    <string name="turn_on_location">Turn on location</string>
+    <string name="no_stops_title">No stops nearby</string>
+    <string name="no_stops_body">There\'s no BVG/VBB stop close to where you are.</string>
+    <string name="nearby_failed_title">Couldn\'t find nearby stops</string>
+    <string name="try_again">Try again</string>
+
+    <!-- Errors -->
+    <string name="error_rate_limited">Too many requests to the live data service. Try again in a minute.</string>
+    <string name="error_outage">BVG live data is down right now (not your connection).</string>
+    <string name="error_http">The live data service answered with an error (HTTP %1$d).</string>
+    <string name="error_network">No connection to the live data service.</string>
+    <string name="error_bad_data">The live data couldn\'t be read.</string>
+    <string name="error_location">Couldn\'t get your location.</string>
+    <string name="error_generic">Something went wrong.</string>
+    <string name="pull_to_retry">Pull down to try again.</string>
+
+    <!-- Boards -->
+    <string name="no_departures">No departures in the next %1$d min</string>
+    <string name="no_departures_before">No departures before %1$s</string>
+    <string name="updated_ago_pull">Updated %1$d min ago · pull down to refresh</string>
+    <string name="offline_title">Live data isn\'t responding</string>
+    <string name="offline_body">Showing the last data as planned times; delays aren\'t shown. Pull down to try again.</string>
+    <string name="min_short">min</string>
+    <string name="now">now</string>
+    <string name="cancelled">Cancelled</string>
+    <string name="next_in">next in %1$d min</string>
+    <string name="platform">Pl. %1$s</string>
+    <string name="disruption">Disruption</string>
+    <plurals name="service_updates">
+        <item quantity="one">%d service update</item>
+        <item quantity="other">%d service updates</item>
+    </plurals>
+    <string name="valid_until">Until %1$s</string>
+    <string name="footer">Next %1$d min · updated %2$s ago · live data via transport.rest</string>
+    <string name="seconds_short">%1$d s</string>
+    <string name="minutes_short">%1$d min</string>
+    <string name="disclaimer">Independent hobby project — not affiliated with BVG, VBB or Deutsche Bahn.</string>
+    <string name="show_departures">Show departures</string>
+    <string name="hide_departures">Hide departures</string>
+
+    <!-- Favourites -->
+    <string name="favourites_empty_title">No favourites yet</string>
+    <string name="favourites_empty_body">Add the stops you use most to see their departures here.</string>
+    <string name="add_stop">Add stop</string>
+    <string name="edit">Edit</string>
+    <string name="done">Done</string>
+    <string name="remove">Remove</string>
+    <string name="reorder">Reorder</string>
+    <string name="search_stops">Search stops</string>
+    <string name="nearest_stops">Nearest stops</string>
+    <string name="your_favourites">Your favourites</string>
+    <string name="no_results">No stops found</string>
+    <string name="added">Added</string>
+    <string name="back">Back</string>
+    <string name="close">Close</string>
+    <string name="clear">Clear</string>
+
+    <!-- Map -->
+    <string name="add_favourite">Add to favourites</string>
+    <string name="remove_favourite">Remove from favourites</string>
+    <string name="walk">%1$d min walk · %2$s</string>
+    <string name="refresh">Refresh</string>
+    <string name="radar_show">Show live vehicles</string>
+    <string name="radar_hide">Hide live vehicles</string>
+    <plurals name="radar_count">
+        <item quantity="one">%d live vehicle</item>
+        <item quantity="other">%d live vehicles</item>
+    </plurals>
+    <string name="radar_zoom_in">Zoom in to see live vehicles</string>
+    <string name="radar_loading">Loading live vehicles…</string>
+    <string name="my_location">My location</string>
+    <string name="follow_vehicle">Follow vehicle</string>
+    <string name="show_route">Show whole route</string>
+    <string name="stop_cancelled">Stop cancelled</string>
+    <string name="trip_footer">Live data via transport.rest</string>
+
+    <!-- Widget -->
+    <string name="widget_label">Departures</string>
+    <string name="widget_description">Live departures from a stop.</string>
+    <string name="widget_pick_stop">Choose a stop for the widget</string>
+    <string name="widget_no_stop">No stop chosen</string>
+    <string name="widget_failed">Couldn\'t load departures</string>
 </resources>

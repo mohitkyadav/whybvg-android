@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tab_nearby">In der Nähe</string>
+    <string name="tab_map">Karte</string>
+    <string name="tab_favourites">Favoriten</string>
+
+    <string name="nearby_title">Abfahrten in der Nähe</string>
+    <string name="locating">Haltestellen in der Nähe werden gesucht…</string>
+    <string name="location_needed_title">Standortzugriff erforderlich</string>
+    <string name="location_needed_body">whybvg braucht deinen Standort, um die nächsten Haltestellen zu finden.</string>
+    <string name="allow_location">Standort erlauben</string>
+    <string name="open_settings">Einstellungen öffnen</string>
+    <string name="location_off_title">Standort ist aus</string>
+    <string name="location_off_body">Schalte den Standort ein, um Haltestellen in deiner Nähe zu finden.</string>
+    <string name="turn_on_location">Standort einschalten</string>
+    <string name="no_stops_title">Keine Haltestellen in der Nähe</string>
+    <string name="no_stops_body">Hier in der Nähe gibt es keine BVG/VBB-Haltestelle.</string>
+    <string name="nearby_failed_title">Haltestellen konnten nicht gefunden werden</string>
+    <string name="try_again">Erneut versuchen</string>
+
+    <string name="error_rate_limited">Zu viele Anfragen an den Echtzeitdienst. Versuch es in einer Minute erneut.</string>
+    <string name="error_outage">Die BVG-Echtzeitdaten sind gerade nicht erreichbar (nicht deine Verbindung).</string>
+    <string name="error_http">Der Echtzeitdienst hat mit einem Fehler geantwortet (HTTP %1$d).</string>
+    <string name="error_network">Keine Verbindung zum Echtzeitdienst.</string>
+    <string name="error_bad_data">Die Echtzeitdaten konnten nicht gelesen werden.</string>
+    <string name="error_location">Dein Standort konnte nicht ermittelt werden.</string>
+    <string name="error_generic">Etwas ist schiefgelaufen.</string>
+    <string name="pull_to_retry">Zum erneuten Versuchen nach unten ziehen.</string>
+
+    <string name="no_departures">Keine Abfahrten in den nächsten %1$d Min.</string>
+    <string name="no_departures_before">Keine Abfahrten vor %1$s</string>
+    <string name="updated_ago_pull">Vor %1$d Min. aktualisiert · zum Aktualisieren nach unten ziehen</string>
+    <string name="offline_title">Echtzeitdaten antworten nicht</string>
+    <string name="offline_body">Letzte Daten als Fahrplanzeiten; Verspätungen werden nicht angezeigt. Zum erneuten Versuchen nach unten ziehen.</string>
+    <string name="min_short">Min.</string>
+    <string name="now">jetzt</string>
+    <string name="cancelled">Fällt aus</string>
+    <string name="next_in">nächste in %1$d Min.</string>
+    <string name="platform">Gl. %1$s</string>
+    <string name="disruption">Störung</string>
+    <plurals name="service_updates">
+        <item quantity="one">%d Verkehrsmeldung</item>
+        <item quantity="other">%d Verkehrsmeldungen</item>
+    </plurals>
+    <string name="valid_until">Bis %1$s</string>
+    <string name="footer">Nächste %1$d Min. · vor %2$s aktualisiert · Echtzeitdaten über transport.rest</string>
+    <string name="seconds_short">%1$d s</string>
+    <string name="minutes_short">%1$d Min.</string>
+    <string name="disclaimer">Unabhängiges Hobbyprojekt – nicht mit BVG, VBB oder der Deutschen Bahn verbunden.</string>
+    <string name="show_departures">Abfahrten anzeigen</string>
+    <string name="hide_departures">Abfahrten ausblenden</string>
+
+    <string name="favourites_empty_title">Noch keine Favoriten</string>
+    <string name="favourites_empty_body">Füge deine wichtigsten Haltestellen hinzu, um hier ihre Abfahrten zu sehen.</string>
+    <string name="add_stop">Haltestelle hinzufügen</string>
+    <string name="edit">Bearbeiten</string>
+    <string name="done">Fertig</string>
+    <string name="remove">Entfernen</string>
+    <string name="reorder">Verschieben</string>
+    <string name="search_stops">Haltestellen suchen</string>
+    <string name="nearest_stops">Nächste Haltestellen</string>
+    <string name="your_favourites">Deine Favoriten</string>
+    <string name="no_results">Keine Haltestellen gefunden</string>
+    <string name="added">Hinzugefügt</string>
+    <string name="back">Zurück</string>
+    <string name="close">Schließen</string>
+    <string name="clear">Löschen</string>
+
+    <string name="add_favourite">Zu Favoriten hinzufügen</string>
+    <string name="remove_favourite">Aus Favoriten entfernen</string>
+    <string name="walk">%1$d Min. zu Fuß · %2$s</string>
+    <string name="refresh">Aktualisieren</string>
+    <string name="radar_show">Live-Fahrzeuge anzeigen</string>
+    <string name="radar_hide">Live-Fahrzeuge ausblenden</string>
+    <plurals name="radar_count">
+        <item quantity="one">%d Fahrzeug live</item>
+        <item quantity="other">%d Fahrzeuge live</item>
+    </plurals>
+    <string name="radar_zoom_in">Hineinzoomen, um Live-Fahrzeuge zu sehen</string>
+    <string name="radar_loading">Live-Fahrzeuge werden geladen…</string>
+    <string name="my_location">Mein Standort</string>
+    <string name="follow_vehicle">Fahrzeug folgen</string>
+    <string name="show_route">Ganze Strecke zeigen</string>
+    <string name="stop_cancelled">Halt entfällt</string>
+    <string name="trip_footer">Echtzeitdaten über transport.rest</string>
+
+    <string name="widget_label">Abfahrten</string>
+    <string name="widget_description">Live-Abfahrten einer Haltestelle.</string>
+    <string name="widget_pick_stop">Haltestelle für das Widget wählen</string>
+    <string name="widget_no_stop">Keine Haltestelle gewählt</string>
+    <string name="widget_failed">Abfahrten konnten nicht geladen werden</string>
+</resources>

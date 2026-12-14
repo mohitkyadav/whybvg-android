@@ -19,5 +19,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "whyberlin"
+rootProject.name = "whybvg"
 include(":app")

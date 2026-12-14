@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tab_nearby">Por perto</string>
+    <string name="tab_map">Mapa</string>
+    <string name="tab_favourites">Favoritos</string>
+
+    <string name="nearby_title">Partidas por perto</string>
+    <string name="locating">Procurando paradas próximas…</string>
+    <string name="location_needed_title">Acesso à localização necessário</string>
+    <string name="location_needed_body">O whybvg precisa da sua localização para encontrar as paradas mais próximas.</string>
+    <string name="allow_location">Permitir localização</string>
+    <string name="open_settings">Abrir configurações</string>
+    <string name="location_off_title">A localização está desativada</string>
+    <string name="location_off_body">Ative a localização para encontrar as paradas ao seu redor.</string>
+    <string name="turn_on_location">Ativar localização</string>
+    <string name="no_stops_title">Nenhuma parada por perto</string>
+    <string name="no_stops_body">Não há nenhuma parada da BVG/VBB perto de você.</string>
+    <string name="nearby_failed_title">Não foi possível encontrar paradas</string>
+    <string name="try_again">Tentar novamente</string>
+
+    <string name="error_rate_limited">Muitas solicitações ao serviço de dados em tempo real. Tente novamente em um minuto.</string>
+    <string name="error_outage">Os dados em tempo real da BVG estão fora do ar (não é a sua conexão).</string>
+    <string name="error_http">O serviço de dados em tempo real respondeu com um erro (HTTP %1$d).</string>
+    <string name="error_network">Sem conexão com o serviço de dados em tempo real.</string>
+    <string name="error_bad_data">Não foi possível ler os dados em tempo real.</string>
+    <string name="error_location">Não foi possível obter a sua localização.</string>
+    <string name="error_generic">Algo deu errado.</string>
+    <string name="pull_to_retry">Puxe para baixo para tentar novamente.</string>
+
+    <string name="no_departures">Nenhuma partida nos próximos %1$d min</string>
+    <string name="no_departures_before">Nenhuma partida antes das %1$s</string>
+    <string name="updated_ago_pull">Atualizado há %1$d min · puxe para baixo para atualizar</string>
+    <string name="offline_title">Os dados em tempo real não respondem</string>
+    <string name="offline_body">Mostrando os últimos dados como horários previstos; atrasos não aparecem. Puxe para baixo para tentar novamente.</string>
+    <string name="min_short">min</string>
+    <string name="now">agora</string>
+    <string name="cancelled">Cancelado</string>
+    <string name="next_in">próximo em %1$d min</string>
+    <string name="platform">Plat. %1$s</string>
+    <string name="disruption">Interrupção</string>
+    <plurals name="service_updates">
+        <item quantity="one">%d aviso de serviço</item>
+        <item quantity="many">%d avisos de serviço</item>
+        <item quantity="other">%d avisos de serviço</item>
+    </plurals>
+    <string name="valid_until">Até %1$s</string>
+    <string name="footer">Próximos %1$d min · atualizado há %2$s · dados via transport.rest</string>
+    <string name="seconds_short">%1$d s</string>
+    <string name="minutes_short">%1$d min</string>
+    <string name="disclaimer">Projeto independente — sem afiliação com BVG, VBB ou Deutsche Bahn.</string>
+    <string name="show_departures">Mostrar partidas</string>
+    <string name="hide_departures">Ocultar partidas</string>
+
+    <string name="favourites_empty_title">Nenhum favorito ainda</string>
+    <string name="favourites_empty_body">Adicione as paradas que você mais usa para ver as partidas aqui.</string>
+    <string name="add_stop">Adicionar parada</string>
+    <string name="edit">Editar</string>
+    <string name="done">Concluído</string>
+    <string name="remove">Remover</string>
+    <string name="reorder">Reordenar</string>
+    <string name="search_stops">Buscar paradas</string>
+    <string name="nearest_stops">Paradas mais próximas</string>
+    <string name="your_favourites">Seus favoritos</string>
+    <string name="no_results">Nenhuma parada encontrada</string>
+    <string name="added">Adicionada</string>
+    <string name="back">Voltar</string>
+    <string name="close">Fechar</string>
+    <string name="clear">Limpar</string>
+
+    <string name="add_favourite">Adicionar aos favoritos</string>
+    <string name="remove_favourite">Remover dos favoritos</string>
+    <string name="walk">%1$d min a pé · %2$s</string>
+    <string name="refresh">Atualizar</string>
+    <string name="radar_show">Mostrar veículos ao vivo</string>
+    <string name="radar_hide">Ocultar veículos ao vivo</string>
+    <plurals name="radar_count">
+        <item quantity="one">%d veículo ao vivo</item>
+        <item quantity="many">%d veículos ao vivo</item>
+        <item quantity="other">%d veículos ao vivo</item>
+    </plurals>
+    <string name="radar_zoom_in">Aproxime o mapa para ver veículos ao vivo</string>
+    <string name="radar_loading">Carregando veículos ao vivo…</string>
+    <string name="my_location">Minha localização</string>
+    <string name="follow_vehicle">Seguir veículo</string>
+    <string name="show_route">Mostrar o trajeto inteiro</string>
+    <string name="stop_cancelled">Parada cancelada</string>
+    <string name="trip_footer">Dados em tempo real via transport.rest</string>
+
+    <string name="widget_label">Partidas</string>
+    <string name="widget_description">Partidas ao vivo de uma parada.</string>
+    <string name="widget_pick_stop">Escolha uma parada para o widget</string>
+    <string name="widget_no_stop">Nenhuma parada escolhida</string>
+    <string name="widget_failed">Não foi possível carregar as partidas</string>
+</resources>

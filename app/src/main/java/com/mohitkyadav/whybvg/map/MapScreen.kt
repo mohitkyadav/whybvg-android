@@ -1,0 +1,422 @@
+package com.mohitkyadav.whybvg.map
+
+import android.graphics.RectF
+import android.view.Gravity
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MyLocation
+import androidx.compose.material.icons.outlined.DirectionsBus
+import androidx.compose.material.icons.filled.DirectionsBus
+import androidx.compose.material3.BottomSheetScaffold
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FloatingActionButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.SmallFloatingActionButton
+import androidx.compose.material3.rememberBottomSheetScaffoldState
+import androidx.compose.material3.rememberStandardBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import com.mohitkyadav.whybvg.R
+import com.mohitkyadav.whybvg.core.Coordinate
+import com.mohitkyadav.whybvg.core.DepartureBoards
+import com.mohitkyadav.whybvg.core.Line
+import com.mohitkyadav.whybvg.core.LineColor
+import com.mohitkyadav.whybvg.core.LocationProvider
+import com.mohitkyadav.whybvg.core.Stop
+import com.mohitkyadav.whybvg.core.StopCatalog
+import com.mohitkyadav.whybvg.core.TransitNetwork
+import com.mohitkyadav.whybvg.core.TripRef
+import com.mohitkyadav.whybvg.core.TripRoute
+import com.mohitkyadav.whybvg.core.progress
+import com.mohitkyadav.whybvg.ui.FavouritesModel
+import com.mohitkyadav.whybvg.ui.MapModel
+import com.mohitkyadav.whybvg.ui.NearbyModel
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.suspendCancellableCoroutine
+import org.maplibre.android.MapLibre
+import org.maplibre.android.camera.CameraPosition
+import org.maplibre.android.camera.CameraUpdateFactory
+import org.maplibre.android.geometry.LatLng
+import org.maplibre.android.geometry.LatLngBounds
+import org.maplibre.android.location.LocationComponentActivationOptions
+import org.maplibre.android.location.modes.CameraMode
+import org.maplibre.android.location.modes.RenderMode
+import org.maplibre.android.maps.MapLibreMap
+import org.maplibre.android.maps.MapLibreMapOptions
+import org.maplibre.android.maps.MapView
+import org.maplibre.android.maps.Style
+import kotlin.coroutines.resume
+
+/** OpenFreeMap: free vector tiles from OpenStreetMap data, no key or account. */
+private const val STYLE_LIGHT = "https://tiles.openfreemap.org/styles/positron"
+private const val STYLE_DARK = "https://tiles.openfreemap.org/styles/dark"
+
+private val BERLIN = LatLng(52.515, 13.395)
+
+private class MapHandle(val map: MapLibreMap, val style: Style, val catalog: StopCatalog)
+
+/**
+ * MapLibre with OpenFreeMap tiles (open source, no API key) and the U-/S-Bahn
+ * network drawn from bundled data. Any stop can be tapped for its live board
+ * in a bottom sheet; the radar button shows live vehicles; tapping a vehicle
+ * (or a departure in a list) focuses the map on that trip.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun MapScreen(
+    model: MapModel,
+    nearby: NearbyModel,
+    favourites: FavouritesModel,
+    boardsFor: (String) -> DepartureBoards,
+    onOpenStop: (Stop) -> Unit,
+) {
+    val context = LocalContext.current
+    val density = LocalDensity.current
+    val dark = isSystemInDarkTheme()
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val statusBarPx = WindowInsets.statusBars.getTop(density)
+    val sheetPeek = 360.dp
+    val sheetPeekPx = with(density) { sheetPeek.toPx() }.toDouble()
+    val edgePx = with(density) { 48.dp.toPx() }.toDouble()
+
+    val mapView = remember {
+        MapLibre.getInstance(context)
+        MapView(context, MapLibreMapOptions.createFromAttributes(context).textureMode(true)).apply { onCreate(null) }
+    }
+    MapViewLifecycle(mapView)
+    var handle by remember { mutableStateOf<MapHandle?>(null) }
+
+    val openStop by rememberUpdatedState(onOpenStop)
+    var cameraBeforeFocus by remember { mutableStateOf<CameraPosition?>(null) }
+
+    LaunchedEffect(mapView) {
+        val map = mapView.awaitMap()
+        map.uiSettings.apply {
+            isTiltGesturesEnabled = false
+            compassGravity = Gravity.TOP or Gravity.START
+            setCompassMargins(edgePx.toInt() / 3, statusBarPx + edgePx.toInt() / 3, 0, 0)
+        }
+        val saved = model.camera
+        map.cameraPosition = if (saved != null) {
+            CameraPosition.Builder().target(LatLng(saved.latitude, saved.longitude)).zoom(saved.zoom).bearing(saved.bearing).build()
+        } else {
+            CameraPosition.Builder().target(BERLIN).zoom(10.5).build()
+        }
+        val style = map.awaitStyle(if (dark) STYLE_DARK else STYLE_LIGHT)
+        val catalog = StopCatalog.get(context)
+        MapLayers.install(style, TransitNetwork.get(context), catalog, dark)
+
+        map.addOnCameraIdleListener {
+            val b = map.projection.visibleRegion.latLngBounds
+            model.updateBounds(MapModel.Bounds(b.latitudeNorth, b.longitudeWest, b.latitudeSouth, b.longitudeEast))
+            if (model.focus == null) {
+                val c = map.cameraPosition
+                c.target?.let { model.camera = MapModel.Camera(it.latitude, it.longitude, c.zoom, c.bearing) }
+            }
+        }
+        // Touching the map stops following the vehicle.
+        map.addOnCameraMoveStartedListener { reason ->
+            if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) model.focus?.following = false
+        }
+        map.addOnMapClickListener { latLng ->
+            val h = handle ?: return@addOnMapClickListener false
+            if (model.focus != null) return@addOnMapClickListener true
+            val p = map.projection.toScreenLocation(latLng)
+            val r = with(density) { 22.dp.toPx() }
+            val box = RectF(p.x - r, p.y - r, p.x + r, p.y + r)
+            // A vehicle → its trip.
+            map.queryRenderedFeatures(box, MapLayers.RADAR).firstOrNull()?.let { f ->
+                val line = Line(
+                    name = f.getStringProperty("name"),
+                    product = f.getStringProperty("product"),
+                    color = LineColor(fg = f.getStringProperty("fg"), bg = f.getStringProperty("bg")),
+                )
+                model.openTrip(TripRef(f.getStringProperty("trip"), line, f.getStringProperty("direction")))
+                return@addOnMapClickListener true
+            }
+            // A stop → its board.
+            for (layer in listOf(MapLayers.PINS, MapLayers.STATIONS, MapLayers.LOCAL)) {
+                val f = map.queryRenderedFeatures(box, layer).firstOrNull() ?: continue
+                val id = f.getStringProperty("id") ?: continue
+                val stop = nearby.boards.board(id)?.stop
+                    ?: h.catalog.entry(id)?.stop
+                    ?: (f.geometry() as? org.maplibre.geojson.Point)?.let {
+                        Stop(id = id, name = f.getStringProperty("name") ?: id, location = Coordinate(it.latitude(), it.longitude()))
+                    }
+                    ?: continue
+                openStop(stop)
+                return@addOnMapClickListener true
+            }
+            // The empty map closes the sheet.
+            if (model.sheet != null) {
+                model.closeSheet()
+                true
+            } else {
+                false
+            }
+        }
+        handle = MapHandle(map, style, catalog)
+    }
+
+    // Your location: the blue dot, once location is allowed.
+    LaunchedEffect(handle, nearby.here) {
+        val h = handle ?: return@LaunchedEffect
+        if (!LocationProvider.hasPermission(context)) return@LaunchedEffect
+        val lc = h.map.locationComponent
+        if (!lc.isLocationComponentActivated) {
+            @Suppress("MissingPermission")
+            lc.activateLocationComponent(
+                LocationComponentActivationOptions.builder(context, h.style).useDefaultLocationEngine(true).build(),
+            )
+            @Suppress("MissingPermission")
+            lc.isLocationComponentEnabled = true
+            lc.renderMode = RenderMode.COMPASS
+            lc.cameraMode = CameraMode.NONE
+        }
+    }
+
+    // Start around you (once), at walking scale.
+    LaunchedEffect(handle, nearby.here) {
+        val h = handle ?: return@LaunchedEffect
+        val here = nearby.here ?: return@LaunchedEffect
+        if (model.hasCentred || model.focus != null || model.camera != null) return@LaunchedEffect
+        model.hasCentred = true
+        h.map.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(here.latitude, here.longitude), 15.0), 800)
+    }
+
+    // Nearby stops as pins.
+    LaunchedEffect(handle, nearby.boards.items) {
+        val h = handle ?: return@LaunchedEffect
+        MapLayers.setPins(h.style, nearby.boards.items.map { it.stop })
+    }
+
+    // Ring around the open stop.
+    LaunchedEffect(handle, model.sheet) {
+        val h = handle ?: return@LaunchedEffect
+        val s = model.sheet
+        MapLayers.setSelected(h.style, (s as? MapModel.Sheet.StopBoard)?.stop?.location)
+    }
+
+    // Live vehicles.
+    LaunchedEffect(handle, model.vehicles) {
+        val h = handle ?: return@LaunchedEffect
+        MapLayers.setVehicles(h.style, model.vehicles)
+    }
+    LaunchedEffect(model.radarOn) {
+        if (model.radarOn) lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { model.runRadar() }
+    }
+
+    // The focused trip: keep it loaded and its clock ticking while on screen.
+    val focus = model.focus
+    LaunchedEffect(focus) {
+        if (focus != null) lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { focus.run() }
+    }
+    fun frameRoute(h: MapHandle, route: TripRoute) {
+        val pts = route.points.map { LatLng(it.latitude, it.longitude) }
+        if (pts.size < 2) return
+        val bounds = LatLngBounds.Builder().includes(pts).build()
+        h.map.easeCamera(
+            CameraUpdateFactory.newLatLngBounds(bounds, edgePx.toInt(), statusBarPx + edgePx.toInt(), edgePx.toInt(), sheetPeekPx.toInt() + edgePx.toInt() / 2),
+            700,
+        )
+    }
+    fun follow(h: MapHandle, at: Coordinate, duration: Int) {
+        val zoom = maxOf(h.map.cameraPosition.zoom, 14.5)
+        h.map.easeCamera(
+            CameraUpdateFactory.newCameraPosition(
+                CameraPosition.Builder().target(LatLng(at.latitude, at.longitude)).zoom(zoom).bearing(0.0)
+                    .padding(0.0, statusBarPx.toDouble(), 0.0, sheetPeekPx).build(),
+            ),
+            duration,
+        )
+    }
+    LaunchedEffect(handle, focus) {
+        val h = handle ?: return@LaunchedEffect
+        MapLayers.setFocusMode(h.style, focus != null)
+        if (focus == null) {
+            MapLayers.clearTrip(h.style)
+            h.map.moveCamera(CameraUpdateFactory.paddingTo(0.0, 0.0, 0.0, 0.0))
+            cameraBeforeFocus?.let { h.map.easeCamera(CameraUpdateFactory.newCameraPosition(it), 600) }
+            cameraBeforeFocus = null
+            return@LaunchedEffect
+        }
+        if (cameraBeforeFocus == null) cameraBeforeFocus = h.map.cameraPosition
+        var framed = false
+        snapshotFlow { Triple(focus.trip, focus.route, focus.now) }.collect { (trip, route, now) ->
+            if (trip == null || route == null) return@collect
+            MapLayers.setTrip(h.style, trip, route, focus.ref.stopId, now)
+            val at = route.locate(trip.stopovers.progress(now), trip.stopovers)
+            MapLayers.setVehicle(h.style, at, trip)
+            if (!framed) {
+                framed = true
+                if (focus.following && at != null) follow(h, at, 700) else frameRoute(h, route)
+            } else if (focus.following && at != null) {
+                follow(h, at, 900)
+            }
+        }
+    }
+
+    // Bottom sheet: a stop's board or the focused trip.
+    val sheetState = rememberStandardBottomSheetState(initialValue = SheetValue.Hidden, skipHiddenState = false)
+    val scaffoldState = rememberBottomSheetScaffoldState(bottomSheetState = sheetState)
+    val sheet = model.sheet
+    LaunchedEffect(sheet) {
+        if (sheet != null) {
+            if (sheetState.currentValue == SheetValue.Hidden) sheetState.partialExpand()
+        } else if (sheetState.currentValue != SheetValue.Hidden) {
+            sheetState.hide()
+        }
+    }
+    LaunchedEffect(sheetState) {
+        snapshotFlow { sheetState.currentValue }.drop(1).collect {
+            if (it == SheetValue.Hidden && model.sheet != null) model.closeSheet()
+        }
+    }
+    BackHandler(enabled = sheet != null) { model.closeSheet() }
+
+    BottomSheetScaffold(
+        scaffoldState = scaffoldState,
+        sheetPeekHeight = sheetPeek,
+        sheetContent = {
+            when (sheet) {
+                is MapModel.Sheet.StopBoard -> StopSheetContent(
+                    boards = boardsFor(sheet.stop.id),
+                    stop = sheet.stop,
+                    here = nearby.here,
+                    isFavourite = favourites.contains(sheet.stop.id),
+                    onToggleFavourite = {
+                        if (favourites.contains(sheet.stop.id)) favourites.remove(sheet.stop.id) else favourites.add(sheet.stop)
+                    },
+                    onOpenTrip = { model.openTrip(it) },
+                )
+                is MapModel.Sheet.TripSheet -> focus?.let { session ->
+                    TripSheetContent(
+                        session = session,
+                        onClose = { model.closeSheet() },
+                        onToggleFollow = {
+                            session.following = !session.following
+                            val h = handle ?: return@TripSheetContent
+                            val trip = session.trip
+                            val route = session.route ?: return@TripSheetContent
+                            if (session.following && trip != null) {
+                                route.locate(trip.stopovers.progress(session.now), trip.stopovers)?.let { follow(h, it, 700) }
+                            } else {
+                                frameRoute(h, route)
+                            }
+                        },
+                    )
+                }
+                null -> Spacer(Modifier.height(1.dp))
+            }
+        },
+    ) {
+        Box(Modifier.fillMaxSize()) {
+            AndroidView(factory = { mapView }, modifier = Modifier.fillMaxSize())
+
+            if (model.radarOn && focus == null) {
+                RadarStatus(
+                    count = model.vehicles.size,
+                    loading = model.radarLoading,
+                    tooZoomedOut = model.tooZoomedOut,
+                    error = model.radarError,
+                    onRetry = model::retryRadar,
+                    modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 12.dp, start = 64.dp, end = 64.dp),
+                )
+            }
+
+            if (focus == null) {
+                Column(
+                    Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    SmallFloatingActionButton(
+                        onClick = model::toggleRadar,
+                        containerColor = if (model.radarOn) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                        elevation = FloatingActionButtonDefaults.elevation(3.dp),
+                    ) {
+                        Icon(
+                            if (model.radarOn) Icons.Filled.DirectionsBus else Icons.Outlined.DirectionsBus,
+                            stringResource(if (model.radarOn) R.string.radar_hide else R.string.radar_show),
+                        )
+                    }
+                    SmallFloatingActionButton(
+                        onClick = {
+                            val h = handle
+                            val here = nearby.here
+                            if (h != null && here != null) {
+                                h.map.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(here.latitude, here.longitude), 15.5), 600)
+                            }
+                            nearby.locateAndLoad()
+                        },
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        elevation = FloatingActionButtonDefaults.elevation(3.dp),
+                    ) {
+                        Icon(Icons.Filled.MyLocation, stringResource(R.string.my_location))
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Forward the screen's lifecycle to the MapView (start/resume/pause/stop/destroy). */
+@Composable
+private fun MapViewLifecycle(mapView: MapView) {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle, mapView) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> mapView.onStart()
+                Lifecycle.Event.ON_RESUME -> mapView.onResume()
+                Lifecycle.Event.ON_PAUSE -> mapView.onPause()
+                Lifecycle.Event.ON_STOP -> mapView.onStop()
+                else -> Unit
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose {
+            lifecycle.removeObserver(observer)
+            val state = lifecycle.currentState
+            if (state.isAtLeast(Lifecycle.State.RESUMED)) mapView.onPause()
+            if (state.isAtLeast(Lifecycle.State.STARTED)) mapView.onStop()
+            mapView.onDestroy()
+        }
+    }
+}
+
+private suspend fun MapView.awaitMap(): MapLibreMap =
+    suspendCancellableCoroutine { c -> getMapAsync { if (c.isActive) c.resume(it) } }
+
+private suspend fun MapLibreMap.awaitStyle(uri: String): Style =
+    suspendCancellableCoroutine { c -> setStyle(Style.Builder().fromUri(uri)) { if (c.isActive) c.resume(it) } }

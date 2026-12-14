@@ -1,3 +1,5 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -6,23 +8,23 @@ plugins {
 }
 
 android {
-    namespace = "com.mohitkyadav.whyberlin"
+    namespace = "com.mohitkyadav.whybvg"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.mohitkyadav.whyberlin"
+        applicationId = "com.mohitkyadav.whybvg"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "2.0"
     }
 
     signingConfigs {
         create("release") {
-            storeFile = file("whyberlin-release.jks")
-            storePassword = "whyberlin"
-            keyAlias = "whyberlin"
-            keyPassword = "whyberlin"
+            storeFile = file("whybvg-release.jks")
+            storePassword = "whybvg"
+            keyAlias = "whybvg"
+            keyPassword = "whybvg"
         }
     }
 
@@ -35,12 +37,21 @@ android {
         }
     }
 
+    // English, German, Portuguese: listed in the system's per-app language
+    // settings (Android 13+); otherwise the app follows the phone's language.
+    androidResources {
+        generateLocaleConfig = true
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true }
+}
+
+kotlin {
+    compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
 }
 
 dependencies {
@@ -48,9 +59,9 @@ dependencies {
     implementation(composeBom)
 
     implementation("androidx.core:core-ktx:1.13.1")
-    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.6")
-    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.6")
     implementation("androidx.activity:activity-compose:1.9.3")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.6")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.6")
 
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-graphics")
@@ -58,17 +69,15 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
 
-    implementation("androidx.datastore:datastore-preferences:1.1.1")
-    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
-    implementation("com.google.android.gms:play-services-location:21.3.0")
 
-    implementation("io.coil-kt:coil-compose:2.7.0")
-    implementation("io.coil-kt:coil-svg:2.7.0")
+    // Map: MapLibre (open source) with OpenFreeMap tiles — no API key.
+    implementation("org.maplibre.gl:android-sdk:13.8.0")
 
     implementation("androidx.glance:glance-appwidget:1.1.1")
+    implementation("androidx.datastore:datastore-preferences:1.1.1")
 
-    implementation("dev.chrisbanes.haze:haze:1.3.1")
     implementation("sh.calvin.reorderable:reorderable:2.4.3")
 
     debugImplementation("androidx.compose.ui:ui-tooling")

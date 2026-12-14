@@ -7,52 +7,54 @@
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
 
     <application
-        android:name=".WhyberlinApp"
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
-        android:roundIcon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
-        android:theme="@style/Theme.Whyberlin">
+        android:theme="@style/Theme.WhyBVG">
 
         <activity
             android:name=".MainActivity"
             android:exported="true"
             android:label="@string/app_name"
-            android:theme="@style/Theme.Whyberlin">
+            android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@style/Theme.WhyBVG">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- whyberlin://stop/{id} deep link (widget tap) -->
+            <!-- whybvg://stop/{id} deep link (widget tap) -->
             <intent-filter android:autoVerify="false">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="whyberlin" android:host="stop" />
+                <data android:scheme="whybvg" android:host="stop" />
             </intent-filter>
         </activity>
 
         <activity
             android:name=".widget.WidgetConfigActivity"
             android:exported="true"
-            android:label="@string/app_name"
-            android:theme="@style/Theme.Whyberlin">
+            android:label="@string/widget_pick_stop"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@style/Theme.WhyBVG">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
             </intent-filter>
         </activity>
 
         <receiver
-            android:name=".widget.WhyberlinWidgetReceiver"
+            android:name=".widget.WhyBVGWidgetReceiver"
             android:exported="false"
-            android:label="@string/app_name">
+            android:label="@string/widget_label">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
-                android:resource="@xml/whyberlin_widget_info" />
+                android:resource="@xml/whybvg_widget_info" />
         </receiver>
     </application>
 </manifest>
