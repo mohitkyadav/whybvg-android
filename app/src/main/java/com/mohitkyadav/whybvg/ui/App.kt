@@ -42,6 +42,8 @@ import com.mohitkyadav.whybvg.core.Stop
 import com.mohitkyadav.whybvg.core.StopCatalog
 import com.mohitkyadav.whybvg.core.TripRef
 import com.mohitkyadav.whybvg.map.MapScreen
+import com.mohitkyadav.whybvg.update.UpdateDialog
+import com.mohitkyadav.whybvg.update.UpdateModel
 
 enum class Tab(val label: Int, val icon: ImageVector, val selectedIcon: ImageVector) {
     NEARBY(R.string.tab_nearby, Icons.Outlined.NearMe, Icons.Filled.NearMe),
@@ -60,6 +62,7 @@ fun App(deepLinkStop: String?, onDeepLinkHandled: () -> Unit) {
     val nearby: NearbyModel = viewModel()
     val favourites: FavouritesModel = viewModel()
     val map: MapModel = viewModel()
+    val update: UpdateModel = viewModel()
     var tab by rememberSaveable { mutableStateOf(Tab.NEARBY) }
 
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
@@ -82,12 +85,15 @@ fun App(deepLinkStop: String?, onDeepLinkHandled: () -> Unit) {
         favourites.needsReload = true
     }
     LifecycleEventEffect(Lifecycle.Event.ON_START) {
+        update.check() // GitHub releases, at most every few hours
         if (wasInBackground) {
             wasInBackground = false
             if (LocationProvider.hasPermission(context)) nearby.locateAndLoad()
             if (tab == Tab.FAVOURITES) favourites.reloadIfNeeded()
         }
     }
+    // Back from "Install unknown apps": continue a pending update.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { update.onResume() }
     LaunchedEffect(tab) { if (tab == Tab.FAVOURITES) favourites.reloadIfNeeded() }
 
     // Which list already holds a stop's board (so the map sheet reuses its data).
@@ -139,4 +145,6 @@ fun App(deepLinkStop: String?, onDeepLinkHandled: () -> Unit) {
             }
         }
     }
+
+    UpdateDialog(update)
 }

@@ -89,4 +89,19 @@
     <string name="widget_pick_stop">Haltestelle für das Widget wählen</string>
     <string name="widget_no_stop">Keine Haltestelle gewählt</string>
     <string name="widget_failed">Abfahrten konnten nicht geladen werden</string>
+    <!-- Self-update from GitHub Releases -->
+    <string name="update_title">Update verfügbar</string>
+    <string name="update_body">whybvg %1$s ist verfügbar. Du hast %2$s.</string>
+    <string name="update_whats_new">Neu in dieser Version</string>
+    <string name="update_action">Aktualisieren</string>
+    <string name="update_later">Später</string>
+    <string name="update_downloading_title">%1$s wird geladen</string>
+    <string name="update_progress">%1$d %%</string>
+    <string name="update_cancel">Abbrechen</string>
+    <string name="update_permission_title">Updates erlauben</string>
+    <string name="update_permission">Damit das Update installiert werden kann, erlaube whybvg im nächsten Bildschirm, Apps zu installieren, und komm dann zurück.</string>
+    <string name="update_failed_title">Update fehlgeschlagen</string>
+    <string name="update_failed">Das Update konnte nicht geladen werden. Prüfe deine Verbindung und versuch es noch mal.</string>
+    <string name="update_wrong_signature">Dieses Update ist nicht mit demselben Schlüssel signiert wie die installierte App und kann deshalb nicht darüber installiert werden. Lade es stattdessen von der Release-Seite.</string>
+    <string name="update_open_release">Release-Seite öffnen</string>
 </resources>

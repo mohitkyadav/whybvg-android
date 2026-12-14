@@ -98,4 +98,19 @@
     <string name="widget_pick_stop">Choose a stop for the widget</string>
     <string name="widget_no_stop">No stop chosen</string>
     <string name="widget_failed">Couldn\'t load departures</string>
+    <!-- Self-update from GitHub Releases -->
+    <string name="update_title">Update available</string>
+    <string name="update_body">whybvg %1$s is available. You have %2$s.</string>
+    <string name="update_whats_new">What\'s new</string>
+    <string name="update_action">Update</string>
+    <string name="update_later">Later</string>
+    <string name="update_downloading_title">Downloading %1$s</string>
+    <string name="update_progress">%1$d%%</string>
+    <string name="update_cancel">Cancel</string>
+    <string name="update_permission_title">Allow updates</string>
+    <string name="update_permission">To install the update, allow whybvg to install apps on the next screen, then come back.</string>
+    <string name="update_failed_title">Couldn\'t update</string>
+    <string name="update_failed">The update couldn\'t be downloaded. Check your connection and try again.</string>
+    <string name="update_wrong_signature">This update isn\'t signed with the same key as the installed app, so it can\'t be installed over it. Download it from the release page instead.</string>
+    <string name="update_open_release">Open release page</string>
 </resources>
