@@ -68,6 +68,7 @@ import com.mohitkyadav.whybvg.core.TripRef
 import com.mohitkyadav.whybvg.core.TripRoute
 import com.mohitkyadav.whybvg.core.displayName
 import com.mohitkyadav.whybvg.core.progress
+import com.mohitkyadav.whybvg.ui.dot
 import com.mohitkyadav.whybvg.ui.BoardBody
 import com.mohitkyadav.whybvg.ui.DisruptionCard
 import com.mohitkyadav.whybvg.ui.FocusSession
@@ -204,8 +205,7 @@ fun TripSheetContent(session: FocusSession, onClose: () -> Unit, onToggleFollow:
             Column(Modifier.weight(1f)) {
                 Text(
                     (trip?.direction ?: ref.direction)?.let(::displayName) ?: "—",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
+                    style = dot(20, tracking = 0.4f),
                     maxLines = 1,
                     modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 2000),
                 )

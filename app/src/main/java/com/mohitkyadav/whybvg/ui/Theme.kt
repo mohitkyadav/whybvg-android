@@ -15,9 +15,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import com.mohitkyadav.whybvg.core.Line
 
-/** Colours Material doesn't have: delays and the disruption card. */
+/** Colours Material doesn't have: the board's LED countdown, delays and the disruption card. */
 @Immutable
 data class TransitColors(
+    val led: Color,
     val early: Color,
     val late: Color,
     val veryLate: Color,
@@ -26,6 +27,7 @@ data class TransitColors(
 )
 
 private val LightTransit = TransitColors(
+    led = Color(0xFFB45309),
     early = Color(0xFF16A34A),
     late = Color(0xFFB45309),
     veryLate = Color(0xFFDC2626),
@@ -34,6 +36,7 @@ private val LightTransit = TransitColors(
 )
 
 private val DarkTransit = TransitColors(
+    led = Color(0xFFFFB000),
     early = Color(0xFF4ADE80),
     late = Color(0xFFFBBF24),
     veryLate = Color(0xFFF87171),

@@ -210,7 +210,7 @@ fun MapScreen(
     LaunchedEffect(handle, nearby.here) {
         val h = handle ?: return@LaunchedEffect
         val here = nearby.here ?: return@LaunchedEffect
-        if (model.hasCentred || model.focus != null || model.camera != null) return@LaunchedEffect
+        if (model.hasCentred || model.focus != null) return@LaunchedEffect
         model.hasCentred = true
         h.map.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(here.latitude, here.longitude), 15.0), 800)
     }
@@ -265,13 +265,16 @@ fun MapScreen(
         val h = handle ?: return@LaunchedEffect
         MapLayers.setFocusMode(h.style, focus != null)
         if (focus == null) {
+            // Only after a trip was focused: clear it and put the camera back.
+            val before = cameraBeforeFocus ?: return@LaunchedEffect
             MapLayers.clearTrip(h.style)
             h.map.moveCamera(CameraUpdateFactory.paddingTo(0.0, 0.0, 0.0, 0.0))
-            cameraBeforeFocus?.let { h.map.easeCamera(CameraUpdateFactory.newCameraPosition(it), 600) }
+            h.map.easeCamera(CameraUpdateFactory.newCameraPosition(before), 600)
             cameraBeforeFocus = null
             return@LaunchedEffect
         }
         if (cameraBeforeFocus == null) cameraBeforeFocus = h.map.cameraPosition
+        model.hasCentred = true
         var framed = false
         snapshotFlow { Triple(focus.trip, focus.route, focus.now) }.collect { (trip, route, now) ->
             if (trip == null || route == null) return@collect

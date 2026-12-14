@@ -300,8 +300,7 @@ fun DepartureRow(
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 departure.direction?.let(::displayName) ?: "—",
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.Medium,
+                style = dot(17, tracking = 0.4f),
                 maxLines = 1,
                 textDecoration = if (departure.cancelled) TextDecoration.LineThrough else null,
                 modifier = Modifier
@@ -364,32 +363,26 @@ private fun Countdown(departure: Departure, now: Instant, scheduled: Boolean) {
         return
     }
     val minutes = Math.round((time.epochSecond - now.epochSecond) / 60.0).toInt()
-    val accent = MaterialTheme.colorScheme.primary
+    val accent = transit.led
     if (minutes <= 0) {
         // Blinks once a second, like a station board.
         val dim = now.epochSecond % 2 == 1L
         val alpha by animateFloatAsState(if (dim) 0.4f else 1f, label = "blink")
         Text(
             stringResource(R.string.now),
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
+            style = dot(20),
             color = accent,
             modifier = Modifier.alpha(alpha),
         )
     } else {
         Row(verticalAlignment = Alignment.Bottom) {
-            Text(
-                "$minutes",
-                style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),
-                fontWeight = FontWeight.Bold,
-                color = accent,
-            )
-            Spacer(Modifier.width(2.dp))
+            Text("$minutes", style = dot(26), color = accent)
+            Spacer(Modifier.width(3.dp))
             Text(
                 stringResource(R.string.min_short),
                 style = MaterialTheme.typography.labelSmall,
-                color = accent,
-                modifier = Modifier.padding(bottom = 3.dp),
+                color = accent.copy(alpha = 0.7f),
+                modifier = Modifier.padding(bottom = 5.dp),
             )
         }
     }
