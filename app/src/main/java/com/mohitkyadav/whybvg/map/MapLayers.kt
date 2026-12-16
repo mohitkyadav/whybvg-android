@@ -10,7 +10,6 @@ import com.mohitkyadav.whybvg.core.Coordinate
 import com.mohitkyadav.whybvg.core.Line
 import com.mohitkyadav.whybvg.core.Movement
 import com.mohitkyadav.whybvg.core.Stop
-import com.mohitkyadav.whybvg.core.StopCatalog
 import com.mohitkyadav.whybvg.core.TransitNetwork
 import com.mohitkyadav.whybvg.core.Trip
 import com.mohitkyadav.whybvg.core.TripRoute
@@ -18,35 +17,36 @@ import com.mohitkyadav.whybvg.core.displayName
 import com.mohitkyadav.whybvg.core.progress
 import com.mohitkyadav.whybvg.ui.LineIcon
 import com.mohitkyadav.whybvg.ui.badgeHex
-import com.mohitkyadav.whybvg.ui.productHex
+import com.mohitkyadav.whybvg.ui.logos
+import java.time.Instant
+import org.maplibre.android.maps.Style
 import org.maplibre.android.style.layers.CircleLayer
 import org.maplibre.android.style.layers.Layer
 import org.maplibre.android.style.layers.LineLayer
 import org.maplibre.android.style.layers.Property
 import org.maplibre.android.style.layers.SymbolLayer
-import org.maplibre.android.maps.Style
 import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.geojson.Feature
 import org.maplibre.geojson.FeatureCollection
 import org.maplibre.geojson.LineString
 import org.maplibre.geojson.Point
-import java.time.Instant
 import org.maplibre.android.style.expressions.Expression as E
 import org.maplibre.android.style.layers.PropertyFactory as P
 
 /**
  * The app's own layers on top of the OpenFreeMap base map: the U/S-Bahn
- * network from bundled data, stations, tram/bus stops (zoomed in), nearby
- * stops, live vehicles and the focused trip.
+ * network from bundled data, every stop (dots, then logo pins when zoomed
+ * in), live vehicles and the focused trip.
  */
 object MapLayers {
     const val NETWORK = "wb-network"
     const val STATIONS = "wb-stations"
-    const val STATION_LABELS = "wb-station-labels"
-    const val LOCAL = "wb-local"
-    const val LOCAL_LABELS = "wb-local-labels"
-    const val PINS = "wb-pins"
-    const val PIN_LABELS = "wb-pin-labels"
+    private const val STOPS = "wb-stops"
+    private const val STOPS_LOCAL = "wb-stops-local"
+    private const val STOPS_RAIL = "wb-stops-rail"
+    private const val NEARBY = "wb-nearby"
+    private const val NEARBY_LOCAL = "wb-nearby-local"
+    private const val NEARBY_RAIL = "wb-nearby-rail"
     const val SELECTED = "wb-selected"
     const val RADAR = "wb-radar"
     const val RADAR_LABELS = "wb-radar-labels"
@@ -59,7 +59,11 @@ object MapLayers {
     const val VEHICLE_SIGN = "wb-vehicle-sign"
 
     /** Layers of the normal map, hidden while a trip is focused. */
-    private val NETWORK_MODE = listOf(NETWORK, STATIONS, STATION_LABELS, LOCAL, LOCAL_LABELS, PINS, PIN_LABELS, SELECTED, RADAR, RADAR_LABELS, RADAR_SIGNS)
+    private val NETWORK_MODE = listOf(
+        NETWORK, STATIONS, STOPS_LOCAL, STOPS_RAIL, NEARBY_LOCAL, NEARBY_RAIL,
+        STOPS_LOCAL + NAMES, STOPS_RAIL + NAMES, NEARBY_LOCAL + NAMES, NEARBY_RAIL + NAMES,
+        SELECTED, RADAR, RADAR_LABELS, RADAR_SIGNS,
+    )
     private val FOCUS_MODE = listOf(TRIP_ROUTE, TRIP_STOPS, TRIP_STOP_LABELS, VEHICLE, VEHICLE_LABEL, VEHICLE_SIGN)
 
     private val REGULAR = arrayOf("Noto Sans Regular")
@@ -67,8 +71,27 @@ object MapLayers {
 
     /** Feature property naming the style image of the line's official sign. */
     private const val SIGN = "sign"
+    /** Feature property naming the style image of a stop's pin. */
+    private const val PIN = "pin"
+    private const val RAIL = "rail"
+    /** Feature property: from a pin's centre to its name, in dp. */
+    private const val GAP = "gap"
+    private const val NAMES = "-names"
 
-    fun install(context: Context, style: Style, network: TransitNetwork, catalog: StopCatalog, dark: Boolean) {
+    /** Layers whose features are stops (with an `id`). */
+    val STOP_LAYERS = arrayOf(
+        SELECTED, NEARBY_RAIL, NEARBY_LOCAL, STOPS_RAIL, STOPS_LOCAL, STATIONS,
+        NEARBY_RAIL + NAMES, NEARBY_LOCAL + NAMES, STOPS_RAIL + NAMES, STOPS_LOCAL + NAMES,
+    )
+
+    /** Zoomed in this far, station dots turn into pins with names… */
+    private const val STATION_PINS_ZOOM = 13.5f
+    /** …then trams, buses and ferries get theirs… */
+    const val LOCAL_PINS_ZOOM = 14.5f
+    /** …and their names. */
+    private const val LOCAL_NAMES_ZOOM = 15f
+
+    fun install(context: Context, style: Style, network: TransitNetwork, dark: Boolean) {
         val ink = if (dark) "#E4E4E7" else "#27272A"
         val halo = if (dark) "#18181B" else "#FFFFFF"
         val stationFill = if (dark) "#27272A" else "#FFFFFF"
@@ -91,29 +114,7 @@ object MapLayers {
         )
         if (firstLabel != null) style.addLayerBelow(lineLayer, firstLabel) else style.addLayer(lineLayer)
 
-        // Tram/bus stops, only when zoomed in close.
-        val stationIds = network.stations.map { it.id }.toHashSet()
-        val local = catalog.entries.filter { it.id !in stationIds }.map { e ->
-            point(e.longitude, e.latitude).apply {
-                addStringProperty("id", e.id)
-                addStringProperty("name", displayName(e.name))
-                addStringProperty("color", productHex(e.stop.mainProduct))
-            }
-        }
-        style.addSource(GeoJsonSource(LOCAL, FeatureCollection.fromFeatures(local)))
-        style.addLayer(
-            CircleLayer(LOCAL, LOCAL).withProperties(
-                P.circleRadius(E.interpolate(E.linear(), E.zoom(), E.stop(14.5, 3f), E.stop(17, 6.5f))),
-                P.circleColor(E.toColor(E.get("color"))),
-                P.circleStrokeColor("#FFFFFF"),
-                P.circleStrokeWidth(1.2f),
-            ).withMinZoom(14.5f),
-        )
-        style.addLayer(
-            labels(LOCAL_LABELS, LOCAL, ink, halo, size = 11f, offset = 1.0f).withMinZoom(16f),
-        )
-
-        // U/S stations.
+        // U/S stations as dots, until they get a pin.
         val stations = network.stations.map { s ->
             point(s.lng, s.lat).apply {
                 addStringProperty("id", s.id)
@@ -127,30 +128,31 @@ object MapLayers {
                 P.circleColor(stationFill),
                 P.circleStrokeColor(ink),
                 P.circleStrokeWidth(1.5f),
-            ).withMinZoom(11f),
+            ).withMinZoom(11f).apply { maxZoom = STATION_PINS_ZOOM },
         )
-        style.addLayer(labels(STATION_LABELS, STATIONS, ink, halo, size = 12f, offset = 1.1f, bold = true).withMinZoom(13.5f))
 
-        // Nearby stops as pins in their main mode's colour.
-        style.addSource(GeoJsonSource(PINS, FeatureCollection.fromFeatures(emptyList())))
-        style.addLayer(
-            CircleLayer(PINS, PINS).withProperties(
-                P.circleRadius(E.interpolate(E.linear(), E.zoom(), E.stop(12, 6f), E.stop(16, 10f))),
-                P.circleColor(E.toColor(E.get("color"))),
-                P.circleStrokeColor("#FFFFFF"),
-                P.circleStrokeWidth(2.5f),
-            ),
-        )
-        style.addLayer(labels(PIN_LABELS, PINS, ink, halo, size = 12f, offset = 1.3f, bold = true).withMinZoom(14f))
+        // Every other stop as a pin with its logos and name; the nearby ones
+        // always have theirs. Names lie under all pins and stations come
+        // first, so MapLibre moves or drops a bus stop's name, never a pin.
+        style.addSource(GeoJsonSource(STOPS, FeatureCollection.fromFeatures(emptyList())))
+        style.addSource(GeoJsonSource(NEARBY, FeatureCollection.fromFeatures(emptyList())))
+        style.addLayer(pinNames(STOPS_LOCAL, STOPS, rail = false, ink, halo).withMinZoom(LOCAL_NAMES_ZOOM))
+        style.addLayer(pinNames(NEARBY_LOCAL, NEARBY, rail = false, ink, halo).withMinZoom(STATION_PINS_ZOOM))
+        style.addLayer(pinNames(STOPS_RAIL, STOPS, rail = true, ink, halo).withMinZoom(STATION_PINS_ZOOM))
+        style.addLayer(pinNames(NEARBY_RAIL, NEARBY, rail = true, ink, halo).withMinZoom(STATION_PINS_ZOOM))
+        style.addLayer(pins(STOPS_LOCAL, STOPS, rail = false).withMinZoom(LOCAL_PINS_ZOOM))
+        style.addLayer(pins(STOPS_RAIL, STOPS, rail = true).withMinZoom(STATION_PINS_ZOOM))
+        style.addLayer(pins(NEARBY_LOCAL, NEARBY, rail = false))
+        style.addLayer(pins(NEARBY_RAIL, NEARBY, rail = true))
 
-        // Ring around the stop whose sheet is open.
+        // The stop whose sheet is open: its pin again, bigger.
         style.addSource(GeoJsonSource(SELECTED, FeatureCollection.fromFeatures(emptyList())))
         style.addLayer(
-            CircleLayer(SELECTED, SELECTED).withProperties(
-                P.circleRadius(15f),
-                P.circleColor("rgba(0,0,0,0)"),
-                P.circleStrokeColor(if (dark) "#F0D722" else "#18181B"),
-                P.circleStrokeWidth(3f),
+            SymbolLayer(SELECTED, SELECTED).withProperties(
+                P.iconImage(E.get(PIN)),
+                P.iconSize(1.2f),
+                P.iconAllowOverlap(true),
+                P.iconIgnorePlacement(true),
             ),
         )
 
@@ -228,6 +230,35 @@ object MapLayers {
         setFocusMode(style, false)
     }
 
+    private fun ofKind(rail: Boolean) = if (rail) E.toBool(E.get(RAIL)) else E.not(E.toBool(E.get(RAIL)))
+
+    /** Stop pins: always drawn, and names keep clear of them. */
+    private fun pins(id: String, source: String, rail: Boolean) =
+        SymbolLayer(id, source).withProperties(
+            P.iconImage(E.get(PIN)),
+            P.iconAllowOverlap(true),
+            P.iconPadding(0f),
+        ).withFilter(ofKind(rail))
+
+    /** The pins' names: below the pin, else on a side where there's room, else left out. */
+    private fun pinNames(id: String, source: String, rail: Boolean, ink: String, halo: String): SymbolLayer {
+        val size = if (rail) 12f else 11f
+        return SymbolLayer(id + NAMES, source).withProperties(
+            P.textField(E.get("name")),
+            P.textFont(if (rail) BOLD else REGULAR),
+            P.textSize(size),
+            P.textVariableAnchor(arrayOf(Property.TEXT_ANCHOR_TOP, Property.TEXT_ANCHOR_BOTTOM, Property.TEXT_ANCHOR_LEFT, Property.TEXT_ANCHOR_RIGHT)),
+            // in ems; MapLibre draws the text 7/24 em closer than asked, which
+            // would make a name collide with its own pin
+            P.textRadialOffset(E.sum(E.division(E.toNumber(E.get(GAP)), E.literal(size)), E.literal(0.3f))),
+            P.textJustify(Property.TEXT_JUSTIFY_AUTO),
+            P.textPadding(0f),
+            P.textColor(ink),
+            P.textHaloColor(halo),
+            P.textHaloWidth(1.4f),
+        ).withFilter(ofKind(rail))
+    }
+
     /** Vehicles drawn as their line's official sign. */
     private fun signs(id: String, source: String) =
         SymbolLayer(id, source).withProperties(
@@ -285,21 +316,37 @@ object MapLayers {
         FOCUS_MODE.forEach { style.getLayer(it)?.setProperties(P.visibility(if (focused) Property.VISIBLE else Property.NONE)) }
     }
 
-    fun setPins(style: Style, stops: List<Stop>) {
-        val features = stops.mapNotNull { s ->
-            val loc = s.location ?: return@mapNotNull null
-            point(loc.longitude, loc.latitude).apply {
-                addStringProperty("id", s.id)
-                addStringProperty("name", displayName(s.name))
-                addStringProperty("color", productHex(s.mainProduct))
-            }
+    /** All stops as map features; slow enough (about 3,000) to do off the main thread. */
+    fun stopFeatures(stops: Collection<Stop>): FeatureCollection =
+        FeatureCollection.fromFeatures(
+            stops.mapNotNull { s ->
+                val loc = s.location ?: return@mapNotNull null
+                val logos = s.logos
+                point(loc.longitude, loc.latitude).apply {
+                    addStringProperty("id", s.id)
+                    addStringProperty("name", displayName(s.name))
+                    addStringProperty(PIN, StopPins.image(logos))
+                    addBooleanProperty(RAIL, logos.any { it.isRail })
+                    addNumberProperty(GAP, StopPins.height(logos) / 2 + StopPins.MARGIN + 0.5f)
+                }
+            },
+        )
+
+    /** Draws the pins for every combination of modes among [stops] that the style lacks. */
+    fun addPinImages(context: Context, style: Style, stops: Collection<Stop>, dark: Boolean) {
+        stops.mapTo(HashSet()) { it.logos }.forEach { logos ->
+            val name = StopPins.image(logos)
+            if (style.getImage(name) == null) style.addImage(name, StopPins.bitmap(context, logos, dark))
         }
-        style.source(PINS)?.setGeoJson(FeatureCollection.fromFeatures(features))
     }
 
-    fun setSelected(style: Style, at: Coordinate?) {
-        val features = if (at == null) emptyList() else listOf(point(at.longitude, at.latitude))
-        style.source(SELECTED)?.setGeoJson(FeatureCollection.fromFeatures(features))
+    fun setStops(style: Style, nearby: FeatureCollection, others: FeatureCollection) {
+        style.source(NEARBY)?.setGeoJson(nearby)
+        style.source(STOPS)?.setGeoJson(others)
+    }
+
+    fun setSelected(style: Style, stop: Stop?) {
+        style.source(SELECTED)?.setGeoJson(stopFeatures(listOfNotNull(stop)))
     }
 
     fun setVehicles(style: Style, vehicles: List<Movement>) {

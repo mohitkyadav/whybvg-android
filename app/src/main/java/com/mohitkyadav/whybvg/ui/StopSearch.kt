@@ -97,7 +97,8 @@ fun StopSearch(
         },
         expanded = true,
         onExpandedChange = { if (!it) onClose() },
-        modifier = Modifier.fillMaxSize(),
+        // no fillMaxSize: expanded it fills the screen by itself, and a forced
+        // height stretches the text field over the results
     ) {
         LazyColumn(Modifier.fillMaxSize()) {
             if (query.isBlank() && suggestions.isNotEmpty()) {
@@ -106,7 +107,6 @@ fun StopSearch(
                     val entry = catalog?.entry(stop.id)
                     ResultRow(
                         name = stop.name,
-                        product = stop.mainProduct ?: entry?.stop?.mainProduct,
                         badges = entry?.badges.orEmpty(),
                         distance = null,
                         isAdded = false,
@@ -120,7 +120,6 @@ fun StopSearch(
             items(results, key = { it.id }) { entry ->
                 ResultRow(
                     name = entry.name,
-                    product = entry.stop.mainProduct,
                     badges = entry.badges,
                     distance = here?.let { TripRoute.metres(it, entry.coordinate) },
                     isAdded = entry.id in added,
@@ -155,7 +154,6 @@ private fun SectionLabel(text: String) {
 @Composable
 private fun ResultRow(
     name: String,
-    product: String?,
     badges: List<com.mohitkyadav.whybvg.core.Line>,
     distance: Double?,
     isAdded: Boolean,
@@ -175,7 +173,6 @@ private fun ResultRow(
                 }
             }
         },
-        leadingContent = { ProductIcon(product, size = 36.dp) },
         trailingContent = when {
             isAdded -> {
                 { Icon(Icons.Filled.CheckCircle, stringResource(R.string.added), tint = MaterialTheme.colorScheme.primary) }

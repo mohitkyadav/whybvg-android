@@ -138,6 +138,9 @@ private fun EditList(model: FavouritesModel, modifier: Modifier) {
                 Surface(shadowElevation = elevation, modifier = Modifier.fillMaxWidth()) {
                     ListItem(
                         headlineContent = { Text(displayName(stop.name), maxLines = 1) },
+                        supportingContent = if (stop.logos.isEmpty()) null else {
+                            { StopLogos(stop, Modifier.padding(top = 4.dp)) }
+                        },
                         leadingContent = {
                             IconButton(onClick = {}, modifier = Modifier.draggableHandle()) {
                                 Icon(Icons.Filled.DragHandle, stringResource(R.string.reorder))

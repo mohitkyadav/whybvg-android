@@ -48,21 +48,6 @@ data class Stop(
     val products: Products? = null,
 ) {
     val isStop: Boolean get() = (type == "stop" || type == "station") && id.isNotEmpty()
-
-    /** The stop's most significant mode (U > S/regional > tram > bus > ferry). */
-    val mainProduct: String?
-        get() {
-            val p = products ?: return null
-            return when {
-                p.subway == true -> "subway"
-                p.suburban == true -> "suburban"
-                p.regional == true || p.express == true -> "regional"
-                p.tram == true -> "tram"
-                p.bus == true -> "bus"
-                p.ferry == true -> "ferry"
-                else -> null
-            }
-        }
 }
 
 @Serializable

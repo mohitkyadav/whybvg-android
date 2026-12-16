@@ -10,6 +10,7 @@ import com.mohitkyadav.whybvg.core.BvgClient
 import com.mohitkyadav.whybvg.core.Coordinate
 import com.mohitkyadav.whybvg.core.DepartureBoards
 import com.mohitkyadav.whybvg.core.LocationProvider
+import com.mohitkyadav.whybvg.core.MapStops
 import com.mohitkyadav.whybvg.core.Movement
 import com.mohitkyadav.whybvg.core.Stop
 import com.mohitkyadav.whybvg.core.StopCatalog
@@ -20,11 +21,11 @@ import com.mohitkyadav.whybvg.core.TripRef
 import com.mohitkyadav.whybvg.core.TripRoute
 import com.mohitkyadav.whybvg.core.hasArrived
 import com.mohitkyadav.whybvg.core.toCoordinate
+import java.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import java.time.Instant
 
 /**
  * Finds the nearest stops. The closest one's board opens (and loads); the
@@ -132,7 +133,7 @@ class FavouritesModel(app: Application) : AndroidViewModel(app) {
         // Fill in locations/modes from the bundled catalog (for distances and map icons).
         viewModelScope.launch {
             val catalog = StopCatalog.get(getApplication())
-            val enriched = stops.map { s -> if (s.location == null) catalog.entry(s.id)?.stop ?: s else s }
+            val enriched = stops.map { s -> if (s.location == null || s.products == null) catalog.entry(s.id)?.stop ?: s else s }
             if (enriched != stops) {
                 stops = enriched
                 store.favourites = enriched
@@ -220,6 +221,8 @@ class MapModel(app: Application) : AndroidViewModel(app) {
     var sheet by mutableStateOf<Sheet?>(null)
     /** Boards for stops that are on no other list. */
     val boards = DepartureBoards()
+    /** Temporary stops and current modes, from the live API. */
+    val stops = MapStops()
     var camera: Camera? = null
     var hasCentred = false
 

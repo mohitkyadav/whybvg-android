@@ -148,7 +148,19 @@ data class TransitNetwork(val lines: List<NetLine> = emptyList(), val stations: 
     }
 
     @Serializable
-    data class Station(val id: String, val name: String, val lat: Double, val lng: Double, val lines: List<String> = emptyList())
+    data class Station(val id: String, val name: String, val lat: Double, val lng: Double, val lines: List<String> = emptyList()) {
+        val stop: Stop
+            get() = Stop(
+                id = id,
+                name = name,
+                type = "station",
+                location = Coordinate(lat, lng),
+                products = Products(
+                    subway = lines.any { it.startsWith("U") },
+                    suburban = lines.any { it.startsWith("S") },
+                ),
+            )
+    }
 
     companion object {
         @Volatile private var shared: TransitNetwork? = null

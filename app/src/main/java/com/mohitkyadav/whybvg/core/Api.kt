@@ -85,6 +85,12 @@ object BvgClient {
         return get(url, ListSerializer(Stop.serializer())).filter { it.isStop }.take(count)
     }
 
+    /** Every stop within [radius] metres of a point. */
+    suspend fun stops(latitude: Double, longitude: Double, radius: Int): List<Stop> {
+        val url = "$BASE/locations/nearby?latitude=$latitude&longitude=$longitude&distance=$radius&results=150&poi=false&addresses=false"
+        return get(url, ListSerializer(Stop.serializer())).filter { it.isStop }
+    }
+
     /** Departures in the next [minutes], de-duplicated by trip and sorted by (live) time. */
     suspend fun departures(stopId: String, minutes: Int = 30): List<Departure> {
         val url = "$BASE/stops/${enc(stopId)}/departures?duration=$minutes&remarks=true"

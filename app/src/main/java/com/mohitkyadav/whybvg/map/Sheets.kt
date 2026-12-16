@@ -75,21 +75,22 @@ import com.mohitkyadav.whybvg.core.TripRef
 import com.mohitkyadav.whybvg.core.TripRoute
 import com.mohitkyadav.whybvg.core.displayName
 import com.mohitkyadav.whybvg.core.progress
-import com.mohitkyadav.whybvg.ui.dot
 import com.mohitkyadav.whybvg.ui.BoardBody
 import com.mohitkyadav.whybvg.ui.DisruptionCard
 import com.mohitkyadav.whybvg.ui.FocusSession
 import com.mohitkyadav.whybvg.ui.LineBadge
+import com.mohitkyadav.whybvg.ui.StopLogos
 import com.mohitkyadav.whybvg.ui.badgeColors
 import com.mohitkyadav.whybvg.ui.clock
+import com.mohitkyadav.whybvg.ui.dot
 import com.mohitkyadav.whybvg.ui.errorMessage
 import com.mohitkyadav.whybvg.ui.formatDistance
 import com.mohitkyadav.whybvg.ui.platformLabel
 import com.mohitkyadav.whybvg.ui.productIcon
 import com.mohitkyadav.whybvg.ui.rememberNow
 import com.mohitkyadav.whybvg.ui.transit
-import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 /** One stop's live board in the map's bottom sheet. */
 @Composable
@@ -120,7 +121,10 @@ fun StopSheetContent(
                         fontWeight = FontWeight.Bold,
                         maxLines = 2,
                     )
-                    DistanceLine(stop, here)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        StopLogos(stop, size = 22.dp)
+                        DistanceLine(stop, here)
+                    }
                 }
                 if (board?.isLoading == true) {
                     Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {

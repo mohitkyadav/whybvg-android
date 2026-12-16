@@ -60,7 +60,7 @@ import kotlin.math.roundToInt
 
 /** Line badges grow with the system font size, up to 1.5×, so directions keep their room. */
 @Composable
-private fun badgeScale(): Float = LocalDensity.current.fontScale.coerceIn(1f, 1.5f)
+internal fun badgeScale(): Float = LocalDensity.current.fontScale.coerceIn(1f, 1.5f)
 
 /** The badge box of a departure row, the same for every line. */
 @Composable
@@ -162,17 +162,6 @@ fun productIcon(product: String?): ImageVector = when (product) {
     "bus" -> Icons.Filled.DirectionsBus
     "ferry" -> Icons.Filled.DirectionsBoat
     else -> Icons.Filled.Place
-}
-
-/** The stop's main mode as a white glyph on its colour. */
-@Composable
-fun ProductIcon(product: String?, size: Dp = 36.dp) {
-    Box(
-        Modifier.size(size).background(productColor(product), CircleShape),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(productIcon(product), contentDescription = null, tint = Color.White, modifier = Modifier.size(size * 0.55f))
-    }
 }
 
 /** A Material "nothing here" screen: icon, title, message and an action. */

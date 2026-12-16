@@ -15,9 +15,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DirectionsBus
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.outlined.DirectionsBus
-import androidx.compose.material.icons.filled.DirectionsBus
 import androidx.compose.material3.BottomSheetScaffold
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButtonDefaults
@@ -53,6 +53,7 @@ import com.mohitkyadav.whybvg.core.DepartureBoards
 import com.mohitkyadav.whybvg.core.Line
 import com.mohitkyadav.whybvg.core.LineColor
 import com.mohitkyadav.whybvg.core.LocationProvider
+import com.mohitkyadav.whybvg.core.MapStops
 import com.mohitkyadav.whybvg.core.Stop
 import com.mohitkyadav.whybvg.core.StopCatalog
 import com.mohitkyadav.whybvg.core.TransitNetwork
@@ -62,8 +63,13 @@ import com.mohitkyadav.whybvg.core.progress
 import com.mohitkyadav.whybvg.ui.FavouritesModel
 import com.mohitkyadav.whybvg.ui.MapModel
 import com.mohitkyadav.whybvg.ui.NearbyModel
+import kotlin.coroutines.resume
+import kotlin.math.hypot
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
@@ -76,20 +82,23 @@ import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
-import kotlin.coroutines.resume
 
 /** OpenFreeMap: free vector tiles from OpenStreetMap data, no key or account. */
 private const val STYLE_LIGHT = "https://tiles.openfreemap.org/styles/positron"
-private const val STYLE_DARK = "https://tiles.openfreemap.org/styles/dark"
+/** The same map in dark greys, see scripts/build-dark-map.py. */
+private const val STYLE_DARK = "asset://map_dark.json"
 
 private val BERLIN = LatLng(52.515, 13.395)
 
-private class MapHandle(val map: MapLibreMap, val style: Style, val catalog: StopCatalog)
+private class MapHandle(val map: MapLibreMap, val style: Style, val network: TransitNetwork, val bundled: List<Stop>) {
+    /** Every stop on the map, by id. */
+    var stops: Map<String, Stop> = emptyMap()
+}
 
 /**
  * MapLibre with OpenFreeMap tiles (open source, no API key) and the U-/S-Bahn
- * network drawn from bundled data. Any stop can be tapped for its live board
- * in a bottom sheet; the radar button shows live vehicles; tapping a vehicle
+ * network and every Berlin stop drawn from bundled data, plus temporary stops
+ * from the live API. Any stop can be tapped for its live board in a bottom sheet; the radar button shows live vehicles; tapping a vehicle
  * (or a departure in a list) focuses the map on that trip.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -119,6 +128,8 @@ fun MapScreen(
 
     val openStop by rememberUpdatedState(onOpenStop)
     var cameraBeforeFocus by remember { mutableStateOf<CameraPosition?>(null) }
+    /** The map's centre while tram and bus stops show, else null. */
+    var topUpCentre by remember { mutableStateOf<Coordinate?>(null) }
 
     LaunchedEffect(mapView) {
         val map = mapView.awaitMap()
@@ -134,15 +145,20 @@ fun MapScreen(
             CameraPosition.Builder().target(BERLIN).zoom(10.5).build()
         }
         val style = map.awaitStyle(if (dark) STYLE_DARK else STYLE_LIGHT)
+        val network = TransitNetwork.get(context)
         val catalog = StopCatalog.get(context)
-        MapLayers.install(context, style, TransitNetwork.get(context), catalog, dark)
+        val bundled = withContext(Dispatchers.Default) { catalog.entries.map { it.stop } }
+        MapLayers.install(context, style, network, dark)
 
         map.addOnCameraIdleListener {
             val b = map.projection.visibleRegion.latLngBounds
             model.updateBounds(MapModel.Bounds(b.latitudeNorth, b.longitudeWest, b.latitudeSouth, b.longitudeEast))
             if (model.focus == null) {
                 val c = map.cameraPosition
-                c.target?.let { model.camera = MapModel.Camera(it.latitude, it.longitude, c.zoom, c.bearing) }
+                c.target?.let {
+                    model.camera = MapModel.Camera(it.latitude, it.longitude, c.zoom, c.bearing)
+                    topUpCentre = if (c.zoom >= MapLayers.LOCAL_PINS_ZOOM) Coordinate(it.latitude, it.longitude) else null
+                }
             }
         }
         // Touching the map stops following the vehicle.
@@ -155,8 +171,12 @@ fun MapScreen(
             val p = map.projection.toScreenLocation(latLng)
             val r = with(density) { 22.dp.toPx() }
             val box = RectF(p.x - r, p.y - r, p.x + r, p.y + r)
+            // What's right under the finger wins, else what's close to it.
+            val onStop = map.queryRenderedFeatures(p, *MapLayers.STOP_LAYERS)
+            val vehicle = map.queryRenderedFeatures(p, MapLayers.RADAR_SIGNS, MapLayers.RADAR).firstOrNull()
+                ?: if (onStop.isEmpty()) map.queryRenderedFeatures(box, MapLayers.RADAR_SIGNS, MapLayers.RADAR).firstOrNull() else null
             // A vehicle → its trip.
-            map.queryRenderedFeatures(box, MapLayers.RADAR_SIGNS, MapLayers.RADAR).firstOrNull()?.let { f ->
+            vehicle?.let { f ->
                 val line = Line(
                     name = f.getStringProperty("name"),
                     product = f.getStringProperty("product"),
@@ -165,16 +185,14 @@ fun MapScreen(
                 model.openTrip(TripRef(f.getStringProperty("trip"), line, f.getStringProperty("direction")))
                 return@addOnMapClickListener true
             }
-            // A stop → its board.
-            for (layer in listOf(MapLayers.PINS, MapLayers.STATIONS, MapLayers.LOCAL)) {
-                val f = map.queryRenderedFeatures(box, layer).firstOrNull() ?: continue
-                val id = f.getStringProperty("id") ?: continue
-                val stop = nearby.boards.board(id)?.stop
-                    ?: h.catalog.entry(id)?.stop
-                    ?: (f.geometry() as? org.maplibre.geojson.Point)?.let {
-                        Stop(id = id, name = f.getStringProperty("name") ?: id, location = Coordinate(it.latitude(), it.longitude()))
-                    }
-                    ?: continue
+            // A stop → its board; the nearest one if there are several.
+            val hits = onStop.ifEmpty { map.queryRenderedFeatures(box, *MapLayers.STOP_LAYERS) }
+            val stop = hits.mapNotNull { h.stops[it.getStringProperty("id")] }.minByOrNull { s ->
+                val at = s.location ?: return@minByOrNull Float.MAX_VALUE
+                val q = map.projection.toScreenLocation(LatLng(at.latitude, at.longitude))
+                hypot(q.x - p.x, q.y - p.y)
+            }
+            if (stop != null) {
                 openStop(stop)
                 return@addOnMapClickListener true
             }
@@ -186,7 +204,7 @@ fun MapScreen(
                 false
             }
         }
-        handle = MapHandle(map, style, catalog)
+        handle = MapHandle(map, style, network, bundled)
     }
 
     // Your location: the blue dot, once location is allowed.
@@ -215,17 +233,37 @@ fun MapScreen(
         h.map.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(here.latitude, here.longitude), 15.0), 800)
     }
 
-    // Nearby stops as pins.
-    LaunchedEffect(handle, nearby.boards.items) {
+    // Every stop as a pin.
+    val nearbyStops = nearby.boards.items.map { it.stop }
+    LaunchedEffect(handle, nearbyStops, model.stops.live) {
         val h = handle ?: return@LaunchedEffect
-        MapLayers.setPins(h.style, nearby.boards.items.map { it.stop })
+        val live = model.stops.live
+        val all = withContext(Dispatchers.Default) { MapStops.merge(h.network, h.bundled, live, nearbyStops) }
+        MapLayers.addPinImages(context, h.style, all.values, dark)
+        val (near, others) = withContext(Dispatchers.Default) {
+            val ids = nearbyStops.mapTo(HashSet()) { it.id }
+            val (a, b) = all.values.partition { it.id in ids }
+            MapLayers.stopFeatures(a) to MapLayers.stopFeatures(b)
+        }
+        h.stops = all
+        MapLayers.setStops(h.style, near, others)
     }
 
-    // Ring around the open stop.
+    // Zoomed in: ask for the temporary stops the bundled list can't know (at
+    // most one call per area, once the map has been still for a moment).
+    LaunchedEffect(topUpCentre, model.focus == null) {
+        val centre = topUpCentre ?: return@LaunchedEffect
+        if (model.focus != null) return@LaunchedEffect
+        delay(700)
+        model.stops.topUp(centre)
+    }
+
+    // The open stop's pin grows.
     LaunchedEffect(handle, model.sheet) {
         val h = handle ?: return@LaunchedEffect
-        val s = model.sheet
-        MapLayers.setSelected(h.style, (s as? MapModel.Sheet.StopBoard)?.stop?.location)
+        val stop = (model.sheet as? MapModel.Sheet.StopBoard)?.stop
+        if (stop != null) MapLayers.addPinImages(context, h.style, listOf(stop), dark)
+        MapLayers.setSelected(h.style, stop)
     }
 
     // Live vehicles.

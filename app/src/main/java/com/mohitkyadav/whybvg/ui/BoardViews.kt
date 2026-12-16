@@ -132,23 +132,21 @@ fun BoardCard(
 private fun BoardHeader(board: Board, here: Coordinate?, onToggle: () -> Unit) {
     val rotation by animateFloatAsState(if (board.isExpanded) 180f else 0f, label = "chevron")
     val hint = stringResource(if (board.isExpanded) R.string.hide_departures else R.string.show_departures)
-    Row(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onToggle)
             .semantics { contentDescription = hint }
-            .padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+            .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        ProductIcon(board.stop.mainProduct, size = 32.dp)
-        Column(Modifier.weight(1f)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(
                 displayName(board.stop.name),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
-                modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 2000),
+                modifier = Modifier.weight(1f).basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 2000),
             )
             val metres = distanceTo(board, here)
             if (metres != null) {
@@ -162,16 +160,22 @@ private fun BoardHeader(board: Board, here: Coordinate?, onToggle: () -> Unit) {
                 }
             }
         }
-        Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
-            if (board.isLoading) {
-                CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-            } else {
-                Icon(
-                    Icons.Filled.ExpandMore,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.rotate(rotation),
-                )
+        // on their own line, so every name starts at the same edge however
+        // many logos a stop has
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            StopLogos(board.stop)
+            Spacer(Modifier.weight(1f))
+            Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
+                if (board.isLoading) {
+                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                } else {
+                    Icon(
+                        Icons.Filled.ExpandMore,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.rotate(rotation),
+                    )
+                }
             }
         }
     }

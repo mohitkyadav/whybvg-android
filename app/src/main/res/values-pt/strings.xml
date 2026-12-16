@@ -106,4 +106,12 @@
     <string name="update_failed">Não foi possível baixar a atualização. Verifique sua conexão e tente de novo.</string>
     <string name="update_wrong_signature">Esta atualização não foi assinada com a mesma chave do app instalado, então não pode ser instalada por cima dele. Baixe-a na página da versão.</string>
     <string name="update_open_release">Abrir página da versão</string>
+
+    <!-- Modes at a stop, read out for their logos -->
+    <string name="mode_regional">Trem regional</string>
+    <string name="mode_suburban">S-Bahn</string>
+    <string name="mode_subway">U-Bahn</string>
+    <string name="mode_tram">Bonde</string>
+    <string name="mode_bus">Ônibus</string>
+    <string name="mode_ferry">Balsa</string>
 </resources>
