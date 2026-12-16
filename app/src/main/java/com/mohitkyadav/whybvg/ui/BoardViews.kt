@@ -202,7 +202,8 @@ fun BoardBody(board: Board, now: State<Instant>, onOpenTrip: ((TripRef) -> Unit)
                     if (!outdated) NoDepartures(board, t)
                 } else {
                     groups.forEachIndexed { i, g ->
-                        if (i > 0) HorizontalDivider(Modifier.padding(start = 70.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                        // starts at the direction: row padding + badge + gap
+                        if (i > 0) HorizontalDivider(Modifier.padding(start = 16.dp + departureBadgeSize().width + 12.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                         val ref = TripRef(g.lead.tripId, g.lead.line, g.lead.direction, board.stop.id)
                         DepartureRow(
                             departure = g.lead,
@@ -296,7 +297,7 @@ fun DepartureRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        LineBadge(departure.line)
+        DepartureBadge(departure.line)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 departure.direction?.let(::displayName) ?: "—",

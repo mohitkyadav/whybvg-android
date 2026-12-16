@@ -135,7 +135,7 @@ fun MapScreen(
         }
         val style = map.awaitStyle(if (dark) STYLE_DARK else STYLE_LIGHT)
         val catalog = StopCatalog.get(context)
-        MapLayers.install(style, TransitNetwork.get(context), catalog, dark)
+        MapLayers.install(context, style, TransitNetwork.get(context), catalog, dark)
 
         map.addOnCameraIdleListener {
             val b = map.projection.visibleRegion.latLngBounds
@@ -156,7 +156,7 @@ fun MapScreen(
             val r = with(density) { 22.dp.toPx() }
             val box = RectF(p.x - r, p.y - r, p.x + r, p.y + r)
             // A vehicle → its trip.
-            map.queryRenderedFeatures(box, MapLayers.RADAR).firstOrNull()?.let { f ->
+            map.queryRenderedFeatures(box, MapLayers.RADAR_SIGNS, MapLayers.RADAR).firstOrNull()?.let { f ->
                 val line = Line(
                     name = f.getStringProperty("name"),
                     product = f.getStringProperty("product"),

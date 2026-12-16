@@ -74,7 +74,17 @@ data class Line(
     /** suburban, subway, tram, bus, ferry, express, regional */
     val product: String? = null,
     val color: LineColor? = null,
-)
+) {
+    /** The API sometimes sends an S5 as just "5"; this puts the letter back. */
+    fun withFullName(): Line {
+        val prefix = when (product) {
+            "suburban" -> "S"
+            "subway" -> "U"
+            else -> return this
+        }
+        return if (!name.isNullOrEmpty() && name.all { it in '0'..'9' }) copy(name = prefix + name) else this
+    }
+}
 
 /** A note on a departure or trip; only `warning`s (disruptions) are shown. */
 @Serializable

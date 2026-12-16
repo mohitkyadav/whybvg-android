@@ -161,12 +161,17 @@ private fun Message(text: String) {
 private fun DepartureLine(d: Departure) {
     val context = LocalContext.current
     val (fg, bg) = d.line.badgeColors
+    val corner = when (d.line.product) {
+        "suburban" -> 10.dp // a pill
+        "subway" -> 0.dp
+        else -> 4.dp
+    }
     Row(
         GlanceModifier.fillMaxWidth().padding(vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
-            GlanceModifier.width(42.dp).height(20.dp).background(ColorProvider(bg)).cornerRadius(5.dp),
+            GlanceModifier.width(42.dp).height(20.dp).background(ColorProvider(bg)).cornerRadius(corner),
             contentAlignment = Alignment.Center,
         ) {
             Text(d.line.name ?: "?", style = TextStyle(color = ColorProvider(fg), fontSize = 11.sp, fontWeight = FontWeight.Bold), maxLines = 1)

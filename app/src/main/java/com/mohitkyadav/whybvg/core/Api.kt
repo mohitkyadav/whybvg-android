@@ -89,7 +89,7 @@ object BvgClient {
     suspend fun departures(stopId: String, minutes: Int = 30): List<Departure> {
         val url = "$BASE/stops/${enc(stopId)}/departures?duration=$minutes&remarks=true"
         val seen = HashSet<String>()
-        return get(url, DeparturesResponse.serializer()).departures
+        return get(url, DeparturesResponse.serializer()).departures.map { it.copy(line = it.line.withFullName()) }
             .filter { seen.add(it.tripId) }
             .sortedWith(compareBy(nullsLast()) { it.time })
     }
@@ -97,7 +97,7 @@ object BvgClient {
     /** A vehicle's trip with all stops; [polyline] adds the route shape (the bulk of the answer). */
     suspend fun trip(id: String, polyline: Boolean = true): Trip {
         val url = "$BASE/trips/${enc(id)}?stopovers=true&remarks=true&polyline=$polyline"
-        return get(url, TripResponse.serializer(), timeoutMs = 20_000).trip
+        return get(url, TripResponse.serializer(), timeoutMs = 20_000).trip.let { it.copy(line = it.line.withFullName()) }
     }
 
     /** Vehicles inside a map area. */
@@ -105,6 +105,7 @@ object BvgClient {
         val url = "$BASE/radar?north=$north&west=$west&south=$south&east=$east" +
             "&results=256&duration=30&frames=1&polylines=false"
         return get(url, RadarResponse.serializer(), timeoutMs = 20_000).movements.filter { it.location != null }
+            .map { it.copy(line = it.line.withFullName()) }
     }
 
     /**

@@ -119,9 +119,18 @@ fun hexColor(hex: String?): Color? {
     return Color(0xFF000000 or v)
 }
 
-/** Badge colours: the line's own colour from the API, else its product colour. */
+/**
+ * Badge colours (text, background): the official ones for S- and U-Bahn lines,
+ * so they always match the icons; else the line's colour from the API, else
+ * its product colour.
+ */
 val Line.badgeColors: Pair<Color, Color>
     get() {
+        LineIcon.of(this)?.let { icon ->
+            val bg = hexColor(icon.background)
+            val fg = hexColor(icon.foreground)
+            if (bg != null && fg != null) return fg to bg
+        }
         val bg = hexColor(color?.bg)
         val fg = hexColor(color?.fg)
         return if (bg != null && fg != null) fg to bg else Color.White to productColor(product)
@@ -130,6 +139,7 @@ val Line.badgeColors: Pair<Color, Color>
 /** Hex strings for the map (MapLibre expressions take colour strings). */
 val Line.badgeHex: Pair<String, String>
     get() {
+        LineIcon.of(this)?.let { return it.foreground to it.background }
         val bg = color?.bg?.takeIf { hexColor(it) != null }
         val fg = color?.fg?.takeIf { hexColor(it) != null }
         return if (bg != null && fg != null) fg to bg else "#FFFFFF" to productHex(product)

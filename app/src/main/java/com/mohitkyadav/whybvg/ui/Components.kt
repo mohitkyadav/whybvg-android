@@ -2,14 +2,16 @@ package com.mohitkyadav.whybvg.ui
 
 import android.content.Context
 import android.text.format.DateFormat
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -28,12 +30,19 @@ import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mohitkyadav.whybvg.R
@@ -49,23 +58,99 @@ import kotlin.math.log10
 import kotlin.math.pow
 import kotlin.math.roundToInt
 
-/** A line's name on its colour, e.g. a blue "U2". */
+/** Line badges grow with the system font size, up to 1.5×, so directions keep their room. */
+@Composable
+private fun badgeScale(): Float = LocalDensity.current.fontScale.coerceIn(1f, 1.5f)
+
+/** The badge box of a departure row, the same for every line. */
+@Composable
+fun departureBadgeSize(): DpSize = DpSize(40.dp, 26.dp) * badgeScale()
+
+/**
+ * The line badge of a departure row: every line in the same 40 × 26 box with
+ * the same lettering, in the line's colour. The shape tells the mode, like on
+ * the official signs: S-Bahn a pill, U-Bahn a rectangle, the rest rounded.
+ */
+@Composable
+fun DepartureBadge(line: Line, modifier: Modifier = Modifier) {
+    val size = departureBadgeSize()
+    val name = line.name ?: "?"
+    BadgeText(
+        name = name,
+        colors = line.badgeColors,
+        shape = when (line.product) {
+            "suburban" -> CircleShape
+            "subway" -> RectangleShape
+            else -> RoundedCornerShape(4.dp)
+        },
+        size = size,
+        // "RB23": a bit smaller, to fit the same box
+        lettering = size.height * (if (name.length > 3) 12.3f / 26f else 15f / 26f),
+        modifier = modifier,
+    )
+}
+
+/**
+ * A line's sign outside the departure lists: the official icon for S- and
+ * U-Bahn lines, else its name on its colour. All are equally wide (44 dp, or
+ * 36 dp when [compact]), so no line looks more important than another.
+ */
 @Composable
 fun LineBadge(line: Line, modifier: Modifier = Modifier, compact: Boolean = false) {
-    val (fg, bg) = line.badgeColors
+    val height = (if (compact) 18.dp else 22.dp) * badgeScale()
+    val width = height * LineIcon.SUBURBAN_ASPECT
+    val icon = LineIcon.of(line)
+    if (icon != null) {
+        Image(
+            painter = painterResource(icon.drawable),
+            contentDescription = icon.name,
+            modifier = modifier.size(width, width / icon.aspect),
+        )
+    } else {
+        val name = line.name ?: "?"
+        BadgeText(
+            name = name,
+            colors = line.badgeColors,
+            shape = RoundedCornerShape(4.dp),
+            size = DpSize(width, height),
+            lettering = height * (if (name.length > 3) 0.6f else 0.72f),
+            modifier = modifier,
+        )
+    }
+}
+
+/** [name] centred in a box of [size], wider only if it doesn't fit. */
+@Composable
+private fun BadgeText(
+    name: String,
+    colors: Pair<Color, Color>,
+    shape: Shape,
+    size: DpSize,
+    lettering: Dp,
+    modifier: Modifier = Modifier,
+) {
+    val (fg, bg) = colors
+    // dp → sp: the box already follows the font size
+    val fontSize = with(LocalDensity.current) { lettering.toSp() }
     Box(
         modifier = modifier
-            .sizeIn(minWidth = if (compact) 30.dp else 42.dp, minHeight = if (compact) 20.dp else 26.dp)
-            .background(bg, RoundedCornerShape(if (compact) 4.dp else 6.dp))
-            .padding(horizontal = if (compact) 4.dp else 6.dp),
+            .height(size.height)
+            .widthIn(min = size.width)
+            .background(bg, shape)
+            .padding(horizontal = 2.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            line.name ?: "?",
+            name,
             color = fg,
-            fontSize = if (compact) 11.sp else 13.sp,
-            fontWeight = FontWeight.Black,
+            style = TextStyle(
+                fontSize = fontSize,
+                lineHeight = fontSize * 1.15f,
+                fontWeight = FontWeight.Black,
+                lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
+            ),
             maxLines = 1,
+            softWrap = false,
         )
     }
 }

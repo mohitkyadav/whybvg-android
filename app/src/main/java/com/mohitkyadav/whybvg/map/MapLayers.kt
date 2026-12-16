@@ -1,6 +1,13 @@
 package com.mohitkyadav.whybvg.map
 
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import androidx.core.content.ContextCompat
 import com.mohitkyadav.whybvg.core.Coordinate
+import com.mohitkyadav.whybvg.core.Line
 import com.mohitkyadav.whybvg.core.Movement
 import com.mohitkyadav.whybvg.core.Stop
 import com.mohitkyadav.whybvg.core.StopCatalog
@@ -9,6 +16,7 @@ import com.mohitkyadav.whybvg.core.Trip
 import com.mohitkyadav.whybvg.core.TripRoute
 import com.mohitkyadav.whybvg.core.displayName
 import com.mohitkyadav.whybvg.core.progress
+import com.mohitkyadav.whybvg.ui.LineIcon
 import com.mohitkyadav.whybvg.ui.badgeHex
 import com.mohitkyadav.whybvg.ui.productHex
 import org.maplibre.android.style.layers.CircleLayer
@@ -42,20 +50,25 @@ object MapLayers {
     const val SELECTED = "wb-selected"
     const val RADAR = "wb-radar"
     const val RADAR_LABELS = "wb-radar-labels"
+    const val RADAR_SIGNS = "wb-radar-signs"
     const val TRIP_ROUTE = "wb-trip-route"
     const val TRIP_STOPS = "wb-trip-stops"
     const val TRIP_STOP_LABELS = "wb-trip-stop-labels"
     const val VEHICLE = "wb-vehicle"
     const val VEHICLE_LABEL = "wb-vehicle-label"
+    const val VEHICLE_SIGN = "wb-vehicle-sign"
 
     /** Layers of the normal map, hidden while a trip is focused. */
-    private val NETWORK_MODE = listOf(NETWORK, STATIONS, STATION_LABELS, LOCAL, LOCAL_LABELS, PINS, PIN_LABELS, SELECTED, RADAR, RADAR_LABELS)
-    private val FOCUS_MODE = listOf(TRIP_ROUTE, TRIP_STOPS, TRIP_STOP_LABELS, VEHICLE, VEHICLE_LABEL)
+    private val NETWORK_MODE = listOf(NETWORK, STATIONS, STATION_LABELS, LOCAL, LOCAL_LABELS, PINS, PIN_LABELS, SELECTED, RADAR, RADAR_LABELS, RADAR_SIGNS)
+    private val FOCUS_MODE = listOf(TRIP_ROUTE, TRIP_STOPS, TRIP_STOP_LABELS, VEHICLE, VEHICLE_LABEL, VEHICLE_SIGN)
 
     private val REGULAR = arrayOf("Noto Sans Regular")
     private val BOLD = arrayOf("Noto Sans Bold")
 
-    fun install(style: Style, network: TransitNetwork, catalog: StopCatalog, dark: Boolean) {
+    /** Feature property naming the style image of the line's official sign. */
+    private const val SIGN = "sign"
+
+    fun install(context: Context, style: Style, network: TransitNetwork, catalog: StopCatalog, dark: Boolean) {
         val ink = if (dark) "#E4E4E7" else "#27272A"
         val halo = if (dark) "#18181B" else "#FFFFFF"
         val stationFill = if (dark) "#27272A" else "#FFFFFF"
@@ -141,7 +154,13 @@ object MapLayers {
             ),
         )
 
-        // Live vehicles: line name on a dot in the line colour.
+        // The S-/U-Bahn line signs, for radar vehicles and the followed one.
+        LineIcon.all.forEach { icon ->
+            style.addImage(signImage(icon, large = false), signBitmap(context, icon, widthDp = 36f))
+            style.addImage(signImage(icon, large = true), signBitmap(context, icon, widthDp = 45f))
+        }
+
+        // Live vehicles: the line's sign, else its name on a dot in its colour.
         style.addSource(GeoJsonSource(RADAR, FeatureCollection.fromFeatures(emptyList())))
         style.addLayer(
             CircleLayer(RADAR, RADAR).withProperties(
@@ -149,7 +168,7 @@ object MapLayers {
                 P.circleColor(E.toColor(E.get("bg"))),
                 P.circleStrokeColor("#FFFFFF"),
                 P.circleStrokeWidth(2f),
-            ),
+            ).withFilter(E.not(E.has(SIGN))),
         )
         style.addLayer(
             SymbolLayer(RADAR_LABELS, RADAR).withProperties(
@@ -159,8 +178,9 @@ object MapLayers {
                 P.textColor(E.toColor(E.get("fg"))),
                 P.textAllowOverlap(true),
                 P.textIgnorePlacement(true),
-            ),
+            ).withFilter(E.not(E.has(SIGN))),
         )
+        style.addLayer(signs(RADAR_SIGNS, RADAR))
 
         // Focused trip: route, stops and the vehicle.
         style.addSource(GeoJsonSource(TRIP_ROUTE, FeatureCollection.fromFeatures(emptyList())))
@@ -192,7 +212,7 @@ object MapLayers {
                 P.circleColor(E.toColor(E.get("bg"))),
                 P.circleStrokeColor("#FFFFFF"),
                 P.circleStrokeWidth(3f),
-            ),
+            ).withFilter(E.not(E.has(SIGN))),
         )
         style.addLayer(
             SymbolLayer(VEHICLE_LABEL, VEHICLE).withProperties(
@@ -202,9 +222,43 @@ object MapLayers {
                 P.textColor(E.toColor(E.get("fg"))),
                 P.textAllowOverlap(true),
                 P.textIgnorePlacement(true),
-            ),
+            ).withFilter(E.not(E.has(SIGN))),
         )
+        style.addLayer(signs(VEHICLE_SIGN, VEHICLE))
         setFocusMode(style, false)
+    }
+
+    /** Vehicles drawn as their line's official sign. */
+    private fun signs(id: String, source: String) =
+        SymbolLayer(id, source).withProperties(
+            P.iconImage(E.get(SIGN)),
+            P.iconAllowOverlap(true),
+            P.iconIgnorePlacement(true),
+        ).withFilter(E.has(SIGN))
+
+    private fun signImage(icon: LineIcon, large: Boolean) = "wb-sign-${icon.name}" + if (large) "-large" else ""
+
+    /** The sign with a white outline, so it stands out from the map and its own line. */
+    private fun signBitmap(context: Context, icon: LineIcon, widthDp: Float): Bitmap {
+        val metrics = context.resources.displayMetrics
+        val edge = 1.5f * metrics.density
+        val w = widthDp * metrics.density
+        val h = w / icon.aspect
+        val bitmap = Bitmap.createBitmap((w + 2 * edge).toInt(), (h + 2 * edge).toInt(), Bitmap.Config.ARGB_8888)
+        bitmap.density = metrics.densityDpi // MapLibre draws it at this density
+        val canvas = Canvas(bitmap)
+        val outline = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
+        val radius = if (icon.isPill) bitmap.height / 2f else 0f
+        canvas.drawRoundRect(0f, 0f, bitmap.width.toFloat(), bitmap.height.toFloat(), radius, radius, outline)
+        ContextCompat.getDrawable(context, icon.drawable)?.apply {
+            setBounds(edge.toInt(), edge.toInt(), bitmap.width - edge.toInt(), bitmap.height - edge.toInt())
+            draw(canvas)
+        }
+        return bitmap
+    }
+
+    private fun Feature.addSign(line: Line, large: Boolean) {
+        LineIcon.of(line)?.let { addStringProperty(SIGN, signImage(it, large)) }
     }
 
     private fun labels(id: String, source: String, ink: String, halo: String, size: Float, offset: Float, bold: Boolean = false) =
@@ -259,6 +313,7 @@ object MapLayers {
                 addStringProperty("fg", fg)
                 addStringProperty("bg", bg)
                 addStringProperty("direction", v.direction ?: "")
+                addSign(v.line, large = false)
             }
         }
         style.source(RADAR)?.setGeoJson(FeatureCollection.fromFeatures(features))
@@ -296,6 +351,7 @@ object MapLayers {
                 addStringProperty("name", trip.line.name ?: "")
                 addStringProperty("fg", fg)
                 addStringProperty("bg", bg)
+                addSign(trip.line, large = true)
             })
         }
         style.source(VEHICLE)?.setGeoJson(FeatureCollection.fromFeatures(features))
