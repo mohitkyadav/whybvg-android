@@ -1,5 +1,6 @@
 package com.mohitkyadav.whybvg.map
 
+import android.text.format.DateFormat
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
@@ -46,16 +47,22 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.mohitkyadav.whybvg.R
 import com.mohitkyadav.whybvg.core.Coordinate
@@ -167,14 +174,36 @@ private fun DistanceLine(stop: Stop, here: Coordinate?) {
     }
 }
 
-/** The focused vehicle's trip: header, disruptions and the stop timeline. */
+/**
+ * A list's bottom padding: [base] plus the part of the half-open sheet that is
+ * below the screen, so the list can scroll its last items into view. Read
+ * while measuring, so dragging the sheet doesn't recompose the list.
+ */
+private class SheetListPadding(
+    private val base: Dp,
+    private val density: Density,
+    private val hiddenPx: () -> Float,
+) : PaddingValues {
+    override fun calculateLeftPadding(layoutDirection: LayoutDirection) = 0.dp
+    override fun calculateTopPadding() = 0.dp
+    override fun calculateRightPadding(layoutDirection: LayoutDirection) = 0.dp
+    override fun calculateBottomPadding(): Dp = base + with(density) { hiddenPx().coerceAtLeast(0f).toDp() }
+}
+
+/**
+ * The focused vehicle's trip: header, disruptions and the stop timeline.
+ * [hiddenPx]: how much of the sheet is currently below the screen.
+ */
 @Composable
-fun TripSheetContent(session: FocusSession, onClose: () -> Unit, onToggleFollow: () -> Unit) {
+fun TripSheetContent(session: FocusSession, hiddenPx: () -> Float, onClose: () -> Unit, onToggleFollow: () -> Unit) {
     val trip = session.trip
     val ref = session.ref
     val line = trip?.line ?: ref.line
     val now = session.now
     val listState = rememberLazyListState()
+    val density = LocalDensity.current
+    val currentHiddenPx by rememberUpdatedState(hiddenPx)
+    val listPadding = remember(density) { SheetListPadding(24.dp, density) { currentHiddenPx() } }
     var scrolled by remember(ref.id) { mutableStateOf(false) }
 
     val stops = trip?.stopovers.orEmpty()
@@ -225,7 +254,7 @@ fun TripSheetContent(session: FocusSession, onClose: () -> Unit, onToggleFollow:
         }
 
         when {
-            trip != null -> LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+            trip != null -> LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), contentPadding = listPadding) {
                 if (notices.isNotEmpty()) {
                     item(key = "notices") { DisruptionCard(notices, Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) }
                 }
@@ -276,17 +305,22 @@ private fun StopoverRow(
 ) {
     val tint = line.badgeColors.second
     val surface = MaterialTheme.colorScheme.surface
+    val is24Hour = DateFormat.is24HourFormat(LocalContext.current)
+    val fontScale = LocalDensity.current.fontScale.coerceIn(1f, 1.5f)
     Row(
         Modifier.fillMaxWidth().height(54.dp).alpha(if (isPast) 0.45f else 1f).padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.width(60.dp), horizontalAlignment = Alignment.End) {
+        Column(Modifier.width(60.dp * fontScale), horizontalAlignment = Alignment.End) {
             val delay = if (stopover.cancelled) 0 else stopover.delayMinutes
             val expected = if (stopover.cancelled) stopover.plannedTime else stopover.time
             if (expected != null) {
                 Text(
                     clock(expected),
-                    style = MaterialTheme.typography.labelLarge,
+                    // "10:49 AM" needs smaller text than "10:49" to fit on one line
+                    style = if (is24Hour) MaterialTheme.typography.labelLarge else MaterialTheme.typography.labelMedium,
+                    maxLines = 1,
+                    softWrap = false,
                     fontWeight = if (delay == 0) FontWeight.Medium else FontWeight.Bold,
                     color = when {
                         delay >= 5 -> transit.veryLate
@@ -301,6 +335,8 @@ private fun StopoverRow(
                 Text(
                     clock(planned),
                     style = MaterialTheme.typography.labelSmall,
+                    maxLines = 1,
+                    softWrap = false,
                     textDecoration = TextDecoration.LineThrough,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

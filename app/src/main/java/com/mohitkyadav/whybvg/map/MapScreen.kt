@@ -326,6 +326,9 @@ fun MapScreen(
                 is MapModel.Sheet.TripSheet -> focus?.let { session ->
                     TripSheetContent(
                         session = session,
+                        // the sheet is as tall as the screen, so its offset is
+                        // what's below; it has none before its first layout
+                        hiddenPx = { runCatching { sheetState.requireOffset() }.getOrDefault(0f) },
                         onClose = { model.closeSheet() },
                         onToggleFollow = {
                             session.following = !session.following
