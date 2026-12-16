@@ -45,8 +45,10 @@ object Updater {
     private const val LATEST = "https://api.github.com/repos/mohitkyadav/whybvg-android/releases/latest"
     const val RELEASES_PAGE = "https://github.com/mohitkyadav/whybvg-android/releases/latest"
 
-    // GitHub allows 60 unauthenticated requests an hour; a few a day is plenty.
-    private const val CHECK_EVERY_MS = 6 * 60 * 60 * 1000L
+    // Checked on every app start, but switching back and forth between apps
+    // counts as one: GitHub allows 60 unauthenticated requests an hour per IP
+    // address, which phones on the same network share.
+    private const val CHECK_EVERY_MS = 10 * 60 * 1000L
     // "Later" hides one version for this long, then asks again.
     private const val SNOOZE_MS = 3 * 24 * 60 * 60 * 1000L
 
@@ -72,17 +74,20 @@ object Updater {
     suspend fun check(context: Context): Release? = withContext(Dispatchers.IO) {
         val p = prefs(context)
         val now = System.currentTimeMillis()
-        val latest = if (now - p.getLong(K_CHECKED_AT, 0) < CHECK_EVERY_MS) {
-            cached(context)
-        } else {
+        val latest = if (isCheckDue(now, p.getLong(K_CHECKED_AT, 0))) {
             runCatching { fetchLatest() }
                 .onSuccess { save(context, it, now) }
                 .getOrElse { cached(context) }
+        } else {
+            cached(context)
         }
         val newer = latest?.takeIf { isNewer(it.version, installedVersion(context)) }
         if (newer == null) updatesDir(context).deleteRecursively() // already installed: drop the APK
         newer
     }
+
+    /** Also due when the last check is in the future (the phone's clock was set back). */
+    fun isCheckDue(now: Long, checkedAt: Long): Boolean = now - checkedAt !in 0 until CHECK_EVERY_MS
 
     fun isSnoozed(context: Context, release: Release): Boolean {
         val p = prefs(context)

@@ -56,7 +56,7 @@ class UpdateModel(app: Application) : AndroidViewModel(app) {
 
     val installedVersion: String get() = Updater.installedVersion(context)
 
-    /** Cheap to call often: GitHub is asked at most every few hours. */
+    /** Cheap to call often: GitHub is asked at most every ten minutes. */
     fun check() {
         if (state != State.Idle || job?.isActive == true) return
         job = viewModelScope.launch {
