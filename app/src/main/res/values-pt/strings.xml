@@ -83,6 +83,8 @@
     <string name="my_location">Minha localização</string>
     <string name="follow_vehicle">Seguir veículo</string>
     <string name="show_route">Mostrar o trajeto inteiro</string>
+    <string name="resize_sheet">Mudar tamanho</string>
+    <string name="arrived">Chegou</string>
     <string name="stop_cancelled">Parada cancelada</string>
     <string name="trip_footer">Dados em tempo real via transport.rest</string>
 
@@ -114,4 +116,55 @@
     <string name="mode_tram">Bonde</string>
     <string name="mode_bus">Ônibus</string>
     <string name="mode_ferry">Balsa</string>
+
+    <!-- Trip planner -->
+    <string name="where_to">Para onde?</string>
+    <string name="place_search_hint">Parada, endereço ou lugar</string>
+    <string name="saved_places">Lugares salvos</string>
+    <string name="saved_places_empty">Toque em ☆ ao lado de um resultado para guardá-lo aqui.</string>
+    <string name="save_place">Salvar lugar</string>
+    <string name="forget_place">Remover dos lugares salvos</string>
+    <string name="section_stops">Paradas</string>
+    <string name="section_places">Endereços e lugares</string>
+    <string name="no_places">Nenhum endereço ou lugar encontrado.</string>
+    <string name="plan_from">De</string>
+    <string name="plan_to">Para</string>
+    <string name="swap_ends">Trocar origem e destino</string>
+    <string name="leave_now">Sair agora</string>
+    <string name="depart_at">Sair às</string>
+    <string name="arrive_by">Chegar até</string>
+    <string name="finding_connections">Procurando conexões…</string>
+    <string name="no_connections">Nenhuma conexão encontrada.</string>
+    <string name="no_start">Sua localização não está disponível. Escolha de onde sair.</string>
+    <string name="later_connections">Conexões mais tarde</string>
+    <string name="walk_in">Saia em %1$d min</string>
+    <string name="walk_now">Saia agora</string>
+    <string name="walk_at">Saia às %1$s</string>
+    <string name="departs_in">Parte em %1$d min</string>
+    <string name="departs_now">Parte agora</string>
+    <string name="departs_at">Parte às %1$s</string>
+    <string name="departure_gone">Já partiu</string>
+    <string name="hours_minutes">%1$d h %2$d min</string>
+    <string name="no_change">sem baldeação</string>
+    <plurals name="changes">
+        <item quantity="one">%d baldeação</item>
+        <item quantity="many">%d baldeações</item>
+        <item quantity="other">%d baldeações</item>
+    </plurals>
+    <string name="ride_cancelled">Uma viagem foi cancelada</string>
+    <string name="ride_cancelled_long">Uma viagem foi cancelada: escolha outra conexão.</string>
+    <string name="change_at_risk">Uma baldeação pode não dar certo</string>
+    <string name="change_at_risk_long">Uma baldeação pode não dar certo por causa de atrasos.</string>
+    <string name="change_here">Baldeação · %1$d min</string>
+    <string name="not_reachable">Talvez não dê tempo</string>
+    <string name="walk_title">A pé</string>
+    <string name="walk_to">até %1$s</string>
+    <string name="walk_estimate">Estimado pela distância em linha reta</string>
+    <string name="follow_ride">Ver esta viagem ao vivo</string>
+    <plurals name="stops_between">
+        <item quantity="one">%1$d parada · %2$d min</item>
+        <item quantity="many">%1$d paradas · %2$d min</item>
+        <item quantity="other">%1$d paradas · %2$d min</item>
+    </plurals>
+    <string name="no_stops_between">%1$d min, sem paradas no caminho</string>
 </resources>

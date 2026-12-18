@@ -81,6 +81,8 @@
     <string name="my_location">Mein Standort</string>
     <string name="follow_vehicle">Fahrzeug folgen</string>
     <string name="show_route">Ganze Strecke zeigen</string>
+    <string name="resize_sheet">Größe ändern</string>
+    <string name="arrived">Angekommen</string>
     <string name="stop_cancelled">Halt entfällt</string>
     <string name="trip_footer">Echtzeitdaten über transport.rest</string>
 
@@ -112,4 +114,53 @@
     <string name="mode_tram">Tram</string>
     <string name="mode_bus">Bus</string>
     <string name="mode_ferry">Fähre</string>
+
+    <!-- Trip planner -->
+    <string name="where_to">Wohin?</string>
+    <string name="place_search_hint">Haltestelle, Adresse oder Ort</string>
+    <string name="saved_places">Gespeicherte Orte</string>
+    <string name="saved_places_empty">Tippe auf ☆ neben einem Suchergebnis, um es hier zu behalten.</string>
+    <string name="save_place">Ort speichern</string>
+    <string name="forget_place">Aus gespeicherten Orten entfernen</string>
+    <string name="section_stops">Haltestellen</string>
+    <string name="section_places">Adressen &amp; Orte</string>
+    <string name="no_places">Keine Adressen oder Orte gefunden.</string>
+    <string name="plan_from">Von</string>
+    <string name="plan_to">Nach</string>
+    <string name="swap_ends">Start und Ziel tauschen</string>
+    <string name="leave_now">Jetzt los</string>
+    <string name="depart_at">Abfahrt um</string>
+    <string name="arrive_by">Ankunft bis</string>
+    <string name="finding_connections">Verbindungen werden gesucht…</string>
+    <string name="no_connections">Keine Verbindungen gefunden.</string>
+    <string name="no_start">Dein Standort ist nicht verfügbar. Wähle einen Startpunkt.</string>
+    <string name="later_connections">Spätere Verbindungen</string>
+    <string name="walk_in">Losgehen in %1$d Min.</string>
+    <string name="walk_now">Jetzt losgehen</string>
+    <string name="walk_at">Losgehen um %1$s</string>
+    <string name="departs_in">Abfahrt in %1$d Min.</string>
+    <string name="departs_now">Fährt jetzt ab</string>
+    <string name="departs_at">Abfahrt um %1$s</string>
+    <string name="departure_gone">Schon weg</string>
+    <string name="hours_minutes">%1$d Std. %2$d Min.</string>
+    <string name="no_change">ohne Umstieg</string>
+    <plurals name="changes">
+        <item quantity="one">%d Umstieg</item>
+        <item quantity="other">%d Umstiege</item>
+    </plurals>
+    <string name="ride_cancelled">Eine Fahrt fällt aus</string>
+    <string name="ride_cancelled_long">Eine Fahrt fällt aus: Wähle eine andere Verbindung.</string>
+    <string name="change_at_risk">Ein Umstieg klappt vielleicht nicht</string>
+    <string name="change_at_risk_long">Ein Umstieg klappt wegen Verspätungen vielleicht nicht.</string>
+    <string name="change_here">Umstieg · %1$d Min.</string>
+    <string name="not_reachable">Wird vielleicht nicht erreicht</string>
+    <string name="walk_title">Zu Fuß</string>
+    <string name="walk_to">bis %1$s</string>
+    <string name="walk_estimate">Geschätzt aus der Luftlinie</string>
+    <string name="follow_ride">Diese Fahrt live zeigen</string>
+    <plurals name="stops_between">
+        <item quantity="one">%1$d Halt · %2$d Min.</item>
+        <item quantity="other">%1$d Halte · %2$d Min.</item>
+    </plurals>
+    <string name="no_stops_between">%1$d Min., kein Halt dazwischen</string>
 </resources>

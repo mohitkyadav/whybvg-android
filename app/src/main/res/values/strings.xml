@@ -89,6 +89,8 @@
     <string name="my_location">My location</string>
     <string name="follow_vehicle">Follow vehicle</string>
     <string name="show_route">Show whole route</string>
+    <string name="resize_sheet">Change size</string>
+    <string name="arrived">Arrived</string>
     <string name="stop_cancelled">Stop cancelled</string>
     <string name="trip_footer">Live data via transport.rest</string>
 
@@ -121,4 +123,53 @@
     <string name="mode_tram">Tram</string>
     <string name="mode_bus">Bus</string>
     <string name="mode_ferry">Ferry</string>
+
+    <!-- Trip planner -->
+    <string name="where_to">Where to?</string>
+    <string name="place_search_hint">Stop, address or place</string>
+    <string name="saved_places">Saved places</string>
+    <string name="saved_places_empty">Tap ☆ next to a search result to keep it here.</string>
+    <string name="save_place">Save place</string>
+    <string name="forget_place">Remove from saved places</string>
+    <string name="section_stops">Stops</string>
+    <string name="section_places">Addresses &amp; places</string>
+    <string name="no_places">No addresses or places found.</string>
+    <string name="plan_from">From</string>
+    <string name="plan_to">To</string>
+    <string name="swap_ends">Swap start and destination</string>
+    <string name="leave_now">Leave now</string>
+    <string name="depart_at">Depart at</string>
+    <string name="arrive_by">Arrive by</string>
+    <string name="finding_connections">Finding connections…</string>
+    <string name="no_connections">No connections found.</string>
+    <string name="no_start">Your location isn\'t available. Choose where to start.</string>
+    <string name="later_connections">Later connections</string>
+    <string name="walk_in">Leave in %1$d min</string>
+    <string name="walk_now">Leave now</string>
+    <string name="walk_at">Leave at %1$s</string>
+    <string name="departs_in">Departs in %1$d min</string>
+    <string name="departs_now">Departs now</string>
+    <string name="departs_at">Departs at %1$s</string>
+    <string name="departure_gone">Gone</string>
+    <string name="hours_minutes">%1$d h %2$d min</string>
+    <string name="no_change">no change</string>
+    <plurals name="changes">
+        <item quantity="one">%d change</item>
+        <item quantity="other">%d changes</item>
+    </plurals>
+    <string name="ride_cancelled">A ride is cancelled</string>
+    <string name="ride_cancelled_long">A ride is cancelled: pick another connection.</string>
+    <string name="change_at_risk">A change may not work</string>
+    <string name="change_at_risk_long">A change may not work because of delays.</string>
+    <string name="change_here">Change · %1$d min</string>
+    <string name="not_reachable">May not be reached in time</string>
+    <string name="walk_title">Walk</string>
+    <string name="walk_to">to %1$s</string>
+    <string name="walk_estimate">Estimated from the straight-line distance</string>
+    <string name="follow_ride">Show this ride live</string>
+    <plurals name="stops_between">
+        <item quantity="one">%1$d stop · %2$d min</item>
+        <item quantity="other">%1$d stops · %2$d min</item>
+    </plurals>
+    <string name="no_stops_between">%1$d min, no stops between</string>
 </resources>

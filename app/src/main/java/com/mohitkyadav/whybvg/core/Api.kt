@@ -13,6 +13,7 @@ import java.net.HttpURLConnection
 import java.net.SocketTimeoutException
 import java.net.URL
 import java.net.URLEncoder
+import java.time.temporal.ChronoUnit
 
 /** Why a request failed; the UI turns this into a sentence. */
 class ApiException(val kind: Kind, val status: Int? = null, cause: Throwable? = null) :
@@ -113,6 +114,36 @@ object BvgClient {
         return get(url, RadarResponse.serializer(), timeoutMs = 20_000).movements.filter { it.location != null }
             .map { it.copy(line = it.line.withFullName()) }
     }
+
+    /** Stops, addresses and places matching what you typed, best first. */
+    suspend fun places(query: String, count: Int = 10): List<Place> {
+        val url = "$BASE/locations?query=${enc(query)}&results=$count&stops=true&addresses=true&poi=true&linesOfStops=false"
+        return get(url, ListSerializer(ApiPlace.serializer())).mapNotNull { it.place }
+    }
+
+    /**
+     * Connections from one place to another (1 call), with each ride's stops
+     * and route shape. [laterThan]: a previous answer's `laterRef`, for the
+     * connections after it.
+     */
+    suspend fun journeys(from: Place, to: Place, time: JourneyTime, laterThan: String? = null): JourneysResponse {
+        val response = get(journeysUrl(from, to, time, laterThan), JourneysResponse.serializer(), timeoutMs = 25_000)
+        return response.copy(journeys = response.journeys.map { it.withFullLineNames() })
+    }
+
+    internal fun journeysUrl(from: Place, to: Place, time: JourneyTime, laterThan: String? = null): String {
+        val query = from.query("from") + to.query("to") + listOf(
+            "results" to "4", "stopovers" to "true", "polylines" to "true", "remarks" to "true",
+        ) + when {
+            laterThan != null -> listOf("laterThan" to laterThan)
+            time is JourneyTime.Departure -> listOf("departure" to time.at.truncatedTo(ChronoUnit.SECONDS).toString())
+            time is JourneyTime.Arrival -> listOf("arrival" to time.at.truncatedTo(ChronoUnit.SECONDS).toString())
+            else -> emptyList()
+        }
+        return "$BASE/journeys?" + query.joinToString("&") { (key, value) -> "$key=${enc(value)}" }
+    }
+
+    internal fun Journey.withFullLineNames() = copy(legs = legs.map { it.copy(line = it.line?.withFullName()) })
 
     /**
      * GET + decode through [ApiGate]. A transient failure (5xx, timeout,

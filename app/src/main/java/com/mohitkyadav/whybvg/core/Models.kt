@@ -170,7 +170,14 @@ data class PointGeometry(val coordinates: List<Double> = emptyList())
 data class PointFeature(val geometry: PointGeometry = PointGeometry())
 
 @Serializable
-data class FeatureCollectionDto(val features: List<PointFeature> = emptyList())
+data class FeatureCollectionDto(val features: List<PointFeature> = emptyList()) {
+    /** Its points as (lat, lon). */
+    val coordinates: List<Coordinate>
+        get() = features.mapNotNull { f ->
+            val c = f.geometry.coordinates
+            if (c.size >= 2) Coordinate(latitude = c[1], longitude = c[0]) else null
+        }
+}
 
 /** One vehicle's journey: every stop with planned and live times, and its route. */
 @Serializable
@@ -185,11 +192,7 @@ data class Trip(
     val remarks: List<Remark>? = null,
 ) {
     /** Route points as (lat, lon). */
-    val path: List<Coordinate>
-        get() = polyline?.features.orEmpty().mapNotNull { f ->
-            val c = f.geometry.coordinates
-            if (c.size >= 2) Coordinate(latitude = c[1], longitude = c[0]) else null
-        }
+    val path: List<Coordinate> get() = polyline?.coordinates.orEmpty()
 }
 
 /** A vehicle on the move (`/radar`). */

@@ -18,27 +18,32 @@ import kotlin.math.roundToInt
  */
 internal object StopPins {
     private const val SPACING = 4f
+    /** Everything below is drawn this much smaller, so the pins cover less of the map. */
+    private const val SCALE = 0.8f
     /** Around the pill, for its shadow. */
     const val MARGIN = 3f
 
     fun image(logos: List<StopLogo>): String =
         "wb-pin-" + if (logos.isEmpty()) "unknown" else logos.joinToString("-") { it.name.lowercase() }
 
-    /** All in dp. */
+    /** In dp, before [SCALE]. */
     private fun logoSize(logos: List<StopLogo>): Float = when {
         logos.any { it.isRail } -> 22f
         logos == listOf(StopLogo.BUS) -> 15f
         else -> 18f
     }
 
-    fun height(logos: List<StopLogo>): Float = (logoSize(logos) * 1.4f).roundToInt().toFloat()
+    /** On the map, in dp. */
+    fun height(logos: List<StopLogo>): Float = fullHeight(logos) * SCALE
+
+    private fun fullHeight(logos: List<StopLogo>): Float = (logoSize(logos) * 1.4f).roundToInt().toFloat()
 
     private fun StopLogo.width(size: Float) = if (isSquare) size * StopLogo.SQUARE_SCALE else size
     /** Square logos need more room in the round ends. */
     private fun StopLogo.endPadding() = if (isSquare) 6f else 4f
 
-    fun width(logos: List<StopLogo>): Float {
-        if (logos.size < 2) return height(logos)
+    private fun fullWidth(logos: List<StopLogo>): Float {
+        if (logos.size < 2) return fullHeight(logos)
         val size = logoSize(logos)
         return logos.first().endPadding() + logos.last().endPadding() +
             logos.sumOf { it.width(size).toDouble() }.toFloat() + SPACING * (logos.size - 1)
@@ -47,15 +52,16 @@ internal object StopPins {
     fun bitmap(context: Context, logos: List<StopLogo>, dark: Boolean): Bitmap {
         val metrics = context.resources.displayMetrics
         val px = metrics.density
-        val w = width(logos)
-        val h = height(logos)
+        val w = fullWidth(logos)
+        val h = fullHeight(logos)
         val bitmap = Bitmap.createBitmap(
-            ((w + 2 * MARGIN) * px).roundToInt(), ((h + 2 * MARGIN) * px).roundToInt(), Bitmap.Config.ARGB_8888,
+            ((w * SCALE + 2 * MARGIN) * px).roundToInt(), ((h * SCALE + 2 * MARGIN) * px).roundToInt(), Bitmap.Config.ARGB_8888,
         )
         bitmap.density = metrics.densityDpi // MapLibre draws it at this density
         val canvas = Canvas(bitmap)
         canvas.scale(px, px)
         canvas.translate(MARGIN, MARGIN)
+        canvas.scale(SCALE, SCALE)
 
         val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.parseColor(if (dark) "#45474D" else "#FFFFFF")

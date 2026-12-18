@@ -5,10 +5,12 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Path
 import androidx.core.content.ContextCompat
 import com.mohitkyadav.whybvg.core.Coordinate
 import com.mohitkyadav.whybvg.core.Line
 import com.mohitkyadav.whybvg.core.Movement
+import com.mohitkyadav.whybvg.core.Place
 import com.mohitkyadav.whybvg.core.Stop
 import com.mohitkyadav.whybvg.core.TransitNetwork
 import com.mohitkyadav.whybvg.core.Trip
@@ -16,6 +18,7 @@ import com.mohitkyadav.whybvg.core.TripRoute
 import com.mohitkyadav.whybvg.core.displayName
 import com.mohitkyadav.whybvg.core.progress
 import com.mohitkyadav.whybvg.ui.LineIcon
+import com.mohitkyadav.whybvg.ui.TripPlanner
 import com.mohitkyadav.whybvg.ui.badgeHex
 import com.mohitkyadav.whybvg.ui.logos
 import java.time.Instant
@@ -58,13 +61,25 @@ object MapLayers {
     const val VEHICLE_LABEL = "wb-vehicle-label"
     const val VEHICLE_SIGN = "wb-vehicle-sign"
 
-    /** Layers of the normal map, hidden while a trip is focused. */
+    private const val PLAN_WALKS = "wb-plan-walks"
+    private const val PLAN_RIDES = "wb-plan-rides"
+    private const val PLAN_STOPS = "wb-plan-stops"
+    private const val PLAN_ENDS = "wb-plan-ends"
+    private const val CASING = "-casing"
+    private const val DESTINATION_PIN = "wb-destination-pin"
+
+    /** What the map shows: everything, one followed trip, or a planned connection. */
+    enum class Mode { NETWORK, TRIP, PLAN }
+
+    /** Layers of the normal map, hidden while a trip is focused or planned. */
     private val NETWORK_MODE = listOf(
         NETWORK, STATIONS, STOPS_LOCAL, STOPS_RAIL, NEARBY_LOCAL, NEARBY_RAIL,
         STOPS_LOCAL + NAMES, STOPS_RAIL + NAMES, NEARBY_LOCAL + NAMES, NEARBY_RAIL + NAMES,
         SELECTED, RADAR, RADAR_LABELS, RADAR_SIGNS,
     )
     private val FOCUS_MODE = listOf(TRIP_ROUTE, TRIP_STOPS, TRIP_STOP_LABELS, VEHICLE, VEHICLE_LABEL, VEHICLE_SIGN)
+
+    private val PLAN_MODE = listOf(PLAN_WALKS, PLAN_RIDES + CASING, PLAN_RIDES, PLAN_STOPS, PLAN_ENDS, PLAN_ENDS + NAMES)
 
     private val REGULAR = arrayOf("Noto Sans Regular")
     private val BOLD = arrayOf("Noto Sans Bold")
@@ -227,7 +242,81 @@ object MapLayers {
             ).withFilter(E.not(E.has(SIGN))),
         )
         style.addLayer(signs(VEHICLE_SIGN, VEHICLE))
-        setFocusMode(style, false)
+        installPlan(context, style, dark, ink, halo)
+        setMode(style, Mode.NETWORK)
+    }
+
+    /** Planned connection: rides in their line's colour, walks dotted, the stops where you get on or off, both ends. */
+    private fun installPlan(context: Context, style: Style, dark: Boolean, ink: String, halo: String) {
+        listOf(PLAN_WALKS, PLAN_RIDES, PLAN_STOPS, PLAN_ENDS).forEach {
+            style.addSource(GeoJsonSource(it, FeatureCollection.fromFeatures(emptyList())))
+        }
+        val round = arrayOf(P.lineCap(Property.LINE_CAP_ROUND), P.lineJoin(Property.LINE_JOIN_ROUND))
+        style.addLayer(
+            LineLayer(PLAN_WALKS, PLAN_WALKS).withProperties(
+                P.lineColor(if (dark) "#B4B4BC" else "#71717A"),
+                P.lineWidth(5f),
+                P.lineDasharray(arrayOf(0.01f, 1.8f)),
+                *round,
+            ),
+        )
+        style.addLayer(LineLayer(PLAN_RIDES + CASING, PLAN_RIDES).withProperties(P.lineColor("#FFFFFF"), P.lineWidth(9f), *round))
+        style.addLayer(
+            LineLayer(PLAN_RIDES, PLAN_RIDES).withProperties(P.lineColor(E.toColor(E.get("color"))), P.lineWidth(5.5f), *round),
+        )
+        style.addLayer(
+            CircleLayer(PLAN_STOPS, PLAN_STOPS).withProperties(
+                P.circleRadius(E.toNumber(E.get("radius"))),
+                P.circleColor("#FFFFFF"),
+                P.circleStrokeColor(E.toColor(E.get("color"))),
+                P.circleStrokeWidth(3f),
+            ),
+        )
+        style.addImage(DESTINATION_PIN, destinationPin(context))
+        style.addLayer(
+            SymbolLayer(PLAN_ENDS, PLAN_ENDS).withProperties(
+                P.iconImage(DESTINATION_PIN),
+                P.iconAnchor(Property.ICON_ANCHOR_BOTTOM),
+                P.iconAllowOverlap(true),
+                P.iconIgnorePlacement(true),
+            ),
+        )
+        style.addLayer(labels(PLAN_ENDS + NAMES, PLAN_ENDS, ink, halo, size = 13f, offset = 0.3f, bold = true))
+    }
+
+    /** A red map pin with a white dot; its tip is at the bottom centre. */
+    private fun destinationPin(context: Context): Bitmap {
+        val metrics = context.resources.displayMetrics
+        val r = 13f * metrics.density
+        val edge = 2f * metrics.density
+        val bitmap = Bitmap.createBitmap((2 * (r + edge)).toInt(), (2.6f * r + 2 * edge).toInt(), Bitmap.Config.ARGB_8888)
+        bitmap.density = metrics.densityDpi
+        val centre = r + edge
+        val tip = bitmap.height - edge
+        val shape = Path().apply {
+            addCircle(centre, centre, r, Path.Direction.CW)
+            val point = Path().apply {
+                moveTo(centre - 0.8f * r, centre + 0.6f * r)
+                lineTo(centre, tip)
+                lineTo(centre + 0.8f * r, centre + 0.6f * r)
+                close()
+            }
+            op(point, Path.Op.UNION)
+        }
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        Canvas(bitmap).apply {
+            paint.color = Color.WHITE
+            paint.style = Paint.Style.FILL_AND_STROKE
+            paint.strokeWidth = 2 * edge
+            paint.strokeJoin = Paint.Join.ROUND
+            drawPath(shape, paint)
+            paint.style = Paint.Style.FILL
+            paint.color = Color.parseColor("#E5392F")
+            drawPath(shape, paint)
+            paint.color = Color.WHITE
+            drawCircle(centre, centre, 0.36f * r, paint)
+        }
+        return bitmap
     }
 
     private fun ofKind(rail: Boolean) = if (rail) E.toBool(E.get(RAIL)) else E.not(E.toBool(E.get(RAIL)))
@@ -311,9 +400,41 @@ object MapLayers {
 
     private fun Style.source(id: String) = getSourceAs<GeoJsonSource>(id)
 
-    fun setFocusMode(style: Style, focused: Boolean) {
-        NETWORK_MODE.forEach { style.getLayer(it)?.setProperties(P.visibility(if (focused) Property.NONE else Property.VISIBLE)) }
-        FOCUS_MODE.forEach { style.getLayer(it)?.setProperties(P.visibility(if (focused) Property.VISIBLE else Property.NONE)) }
+    fun setMode(style: Style, mode: Mode) {
+        mapOf(Mode.NETWORK to NETWORK_MODE, Mode.TRIP to FOCUS_MODE, Mode.PLAN to PLAN_MODE).forEach { (m, layers) ->
+            val visibility = P.visibility(if (m == mode) Property.VISIBLE else Property.NONE)
+            layers.forEach { style.getLayer(it)?.setProperties(visibility) }
+        }
+    }
+
+    /** Draws a planned connection (or walk), its [start] (null when that's you: the blue dot is there) and the destination. */
+    fun setPlan(style: Style, shown: TripPlanner.Shown?, start: Coordinate?, destination: Place?, destinationName: String) {
+        fun line(path: List<Coordinate>, color: String? = null) = path.takeIf { it.size >= 2 }?.let { points ->
+            Feature.fromGeometry(LineString.fromLngLats(points.map { Point.fromLngLat(it.longitude, it.latitude) }))
+                .apply { if (color != null) addStringProperty("color", color) }
+        }
+        fun stop(at: Coordinate, color: String, radius: Number) = point(at.longitude, at.latitude).apply {
+            addStringProperty("color", color)
+            addNumberProperty("radius", radius)
+        }
+        val legs = (shown as? TripPlanner.Shown.Connection)?.journey?.legs.orEmpty()
+        val (walks, rides) = legs.partition { it.isWalk }
+        val onFoot = (shown as? TripPlanner.Shown.OnFoot)?.walk?.path
+        val stops = rides.flatMap { ride ->
+            val color = ride.line?.badgeHex?.second ?: "#71717A"
+            listOf(ride.origin, ride.destination).mapNotNull { p -> p.coordinate?.let { (p.id ?: p.label) to stop(it, color, 5) } }
+        }.distinctBy { it.first }.map { it.second }
+
+        fun set(source: String, features: List<Feature>) = style.source(source)?.setGeoJson(FeatureCollection.fromFeatures(features))
+        set(PLAN_WALKS, (walks.map { it.path } + listOfNotNull(onFoot)).mapNotNull { line(it) })
+        set(PLAN_RIDES, rides.mapNotNull { line(it.path, it.line?.badgeHex?.second ?: "#71717A") })
+        set(PLAN_STOPS, stops + listOfNotNull(start?.let { stop(it, "#2E7DF6", 6) }))
+        set(
+            PLAN_ENDS,
+            listOfNotNull(
+                destination?.let { point(it.coordinate.longitude, it.coordinate.latitude).apply { addStringProperty("name", destinationName) } },
+            ),
+        )
     }
 
     /** All stops as map features; slow enough (about 3,000) to do off the main thread. */

@@ -37,6 +37,13 @@ class Store(context: Context) {
             else p.edit().putString(K_LOOKUP, json.encodeToString(StopLookup.serializer(), value)).apply()
         }
 
+    /** Places starred in the trip planner's search. */
+    var savedPlaces: List<Place>
+        get() = p.getString(K_PLACES, null)
+            ?.let { runCatching { json.decodeFromString(ListSerializer(Place.serializer()), it) }.getOrNull() }
+            ?: emptyList()
+        set(value) = p.edit().putString(K_PLACES, json.encodeToString(ListSerializer(Place.serializer()), value)).apply()
+
     fun widgetStop(appWidgetId: Int): Stop? =
         p.getString("widget.$appWidgetId", null)?.let { runCatching { json.decodeFromString(Stop.serializer(), it) }.getOrNull() }
 
@@ -49,6 +56,7 @@ class Store(context: Context) {
         private const val K_FAVOURITES = "favourites.v2"
         private const val K_COLLAPSED = "favourites.collapsed.v2"
         private const val K_LOOKUP = "nearby.lookup.v2"
+        private const val K_PLACES = "planner.places.v1"
     }
 }
 

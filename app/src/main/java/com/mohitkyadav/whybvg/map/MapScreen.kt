@@ -18,18 +18,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DirectionsBus
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.outlined.DirectionsBus
-import androidx.compose.material3.BottomSheetScaffold
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SheetValue
 import androidx.compose.material3.SmallFloatingActionButton
-import androidx.compose.material3.rememberBottomSheetScaffoldState
-import androidx.compose.material3.rememberStandardBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -54,6 +50,7 @@ import com.mohitkyadav.whybvg.core.Line
 import com.mohitkyadav.whybvg.core.LineColor
 import com.mohitkyadav.whybvg.core.LocationProvider
 import com.mohitkyadav.whybvg.core.MapStops
+import com.mohitkyadav.whybvg.core.Place
 import com.mohitkyadav.whybvg.core.Stop
 import com.mohitkyadav.whybvg.core.StopCatalog
 import com.mohitkyadav.whybvg.core.TransitNetwork
@@ -63,7 +60,12 @@ import com.mohitkyadav.whybvg.core.progress
 import com.mohitkyadav.whybvg.ui.FavouritesModel
 import com.mohitkyadav.whybvg.ui.MapModel
 import com.mohitkyadav.whybvg.ui.NearbyModel
+import com.mohitkyadav.whybvg.ui.PlaceField
+import com.mohitkyadav.whybvg.ui.TripPlanner
+import com.mohitkyadav.whybvg.ui.WhereToBar
+import com.mohitkyadav.whybvg.ui.placeTitle
 import kotlin.coroutines.resume
+import kotlin.math.cos
 import kotlin.math.hypot
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -99,9 +101,9 @@ private class MapHandle(val map: MapLibreMap, val style: Style, val network: Tra
  * MapLibre with OpenFreeMap tiles (open source, no API key) and the U-/S-Bahn
  * network and every Berlin stop drawn from bundled data, plus temporary stops
  * from the live API. Any stop can be tapped for its live board in a bottom sheet; the radar button shows live vehicles; tapping a vehicle
- * (or a departure in a list) focuses the map on that trip.
+ * (or a departure in a list) focuses the map on that trip. "Where to?" plans a
+ * trip: the map then shows only the chosen connection.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MapScreen(
     model: MapModel,
@@ -115,8 +117,16 @@ fun MapScreen(
     val dark = isSystemInDarkTheme()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val statusBarPx = WindowInsets.statusBars.getTop(density)
-    val sheetPeek = 360.dp
-    val sheetPeekPx = with(density) { sheetPeek.toPx() }.toDouble()
+    val halfSheetPx = with(density) { 360.dp.toPx() }
+    val smallSheetPx = with(density) { SMALL_SHEET.toPx() }
+    val sheetState = rememberMapSheetState()
+    var lastSheet by remember { mutableStateOf(model.sheet) }
+    val sheet = model.sheet
+    /** How much of the map the sheet covers when it isn't fully open. */
+    val isSmallSheet by remember { derivedStateOf { sheetState.target == SheetSize.SMALL } }
+    val coveredPx by rememberUpdatedState(if (isSmallSheet) smallSheetPx else halfSheetPx)
+    /** The map shows a whole route, framed by the app and not moved since. */
+    var isFramed by remember { mutableStateOf(false) }
     val edgePx = with(density) { 48.dp.toPx() }.toDouble()
 
     val mapView = remember {
@@ -128,6 +138,8 @@ fun MapScreen(
 
     val openStop by rememberUpdatedState(onOpenStop)
     var cameraBeforeFocus by remember { mutableStateOf<CameraPosition?>(null) }
+    val planner = model.planner
+    val planning = planner.isActive
     /** The map's centre while tram and bus stops show, else null. */
     var topUpCentre by remember { mutableStateOf<Coordinate?>(null) }
 
@@ -137,6 +149,10 @@ fun MapScreen(
             isTiltGesturesEnabled = false
             compassGravity = Gravity.TOP or Gravity.START
             setCompassMargins(edgePx.toInt() / 3, statusBarPx + edgePx.toInt() / 3, 0, 0)
+            // the map's credits stay visible above "Where to?"
+            val bar = with(density) { 76.dp.roundToPx() }
+            setLogoMargins(logoMarginLeft, logoMarginTop, logoMarginRight, logoMarginBottom + bar)
+            setAttributionMargins(attributionMarginLeft, attributionMarginTop, attributionMarginRight, attributionMarginBottom + bar)
         }
         val saved = model.camera
         map.cameraPosition = if (saved != null) {
@@ -153,7 +169,7 @@ fun MapScreen(
         map.addOnCameraIdleListener {
             val b = map.projection.visibleRegion.latLngBounds
             model.updateBounds(MapModel.Bounds(b.latitudeNorth, b.longitudeWest, b.latitudeSouth, b.longitudeEast))
-            if (model.focus == null) {
+            if (model.focus == null && !model.planner.isActive) {
                 val c = map.cameraPosition
                 c.target?.let {
                     model.camera = MapModel.Camera(it.latitude, it.longitude, c.zoom, c.bearing)
@@ -163,11 +179,15 @@ fun MapScreen(
         }
         // Touching the map stops following the vehicle.
         map.addOnCameraMoveStartedListener { reason ->
-            if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) model.focus?.following = false
+            if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) {
+                model.focus?.following = false
+                isFramed = false
+            }
         }
         map.addOnMapClickListener { latLng ->
             val h = handle ?: return@addOnMapClickListener false
-            if (model.focus != null) return@addOnMapClickListener true
+            // a followed vehicle's sheet and the plan stay while you look around
+            if (model.focus != null || model.planner.isActive) return@addOnMapClickListener true
             val p = map.projection.toScreenLocation(latLng)
             val r = with(density) { 22.dp.toPx() }
             val box = RectF(p.x - r, p.y - r, p.x + r, p.y + r)
@@ -228,7 +248,7 @@ fun MapScreen(
     LaunchedEffect(handle, nearby.here) {
         val h = handle ?: return@LaunchedEffect
         val here = nearby.here ?: return@LaunchedEffect
-        if (model.hasCentred || model.focus != null) return@LaunchedEffect
+        if (model.hasCentred || model.focus != null || model.planner.isActive) return@LaunchedEffect
         model.hasCentred = true
         h.map.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(here.latitude, here.longitude), 15.0), 800)
     }
@@ -251,9 +271,9 @@ fun MapScreen(
 
     // Zoomed in: ask for the temporary stops the bundled list can't know (at
     // most one call per area, once the map has been still for a moment).
-    LaunchedEffect(topUpCentre, model.focus == null) {
+    LaunchedEffect(topUpCentre, model.focus == null, planning) {
         val centre = topUpCentre ?: return@LaunchedEffect
-        if (model.focus != null) return@LaunchedEffect
+        if (model.focus != null || planning) return@LaunchedEffect
         delay(700)
         model.stops.topUp(centre)
     }
@@ -271,8 +291,8 @@ fun MapScreen(
         val h = handle ?: return@LaunchedEffect
         MapLayers.setVehicles(h.style, model.vehicles)
     }
-    LaunchedEffect(model.radarOn) {
-        if (model.radarOn) lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { model.runRadar() }
+    LaunchedEffect(model.radarOn, planning) {
+        if (model.radarOn && !planning) lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { model.runRadar() }
     }
 
     // The focused trip: keep it loaded and its clock ticking while on screen.
@@ -285,27 +305,39 @@ fun MapScreen(
         if (pts.size < 2) return
         val bounds = LatLngBounds.Builder().includes(pts).build()
         h.map.easeCamera(
-            CameraUpdateFactory.newLatLngBounds(bounds, edgePx.toInt(), statusBarPx + edgePx.toInt(), edgePx.toInt(), sheetPeekPx.toInt() + edgePx.toInt() / 2),
+            CameraUpdateFactory.newLatLngBounds(bounds, edgePx.toInt(), statusBarPx + edgePx.toInt(), edgePx.toInt(), coveredPx.toInt() + edgePx.toInt() / 2),
             700,
         )
+        isFramed = true
     }
     fun follow(h: MapHandle, at: Coordinate, duration: Int) {
+        isFramed = false
         val zoom = maxOf(h.map.cameraPosition.zoom, 14.5)
         h.map.easeCamera(
             CameraUpdateFactory.newCameraPosition(
                 CameraPosition.Builder().target(LatLng(at.latitude, at.longitude)).zoom(zoom).bearing(0.0)
-                    .padding(0.0, statusBarPx.toDouble(), 0.0, sheetPeekPx).build(),
+                    .padding(0.0, statusBarPx.toDouble(), 0.0, coveredPx.toDouble()).build(),
             ),
             duration,
         )
     }
+    // The sheet got smaller or bigger: fit a framed route to the new room (a
+    // followed vehicle re-centres itself every second).
+    LaunchedEffect(isSmallSheet) {
+        val h = handle ?: return@LaunchedEffect
+        val route = focus?.route ?: return@LaunchedEffect
+        if (isFramed) frameRoute(h, route)
+    }
     LaunchedEffect(handle, focus) {
         val h = handle ?: return@LaunchedEffect
-        MapLayers.setFocusMode(h.style, focus != null)
         if (focus == null) {
             // Only after a trip was focused: clear it and put the camera back.
             val before = cameraBeforeFocus ?: return@LaunchedEffect
             MapLayers.clearTrip(h.style)
+            if (model.planner.isActive) {
+                cameraBeforeFocus = null // back to the plan, which frames itself
+                return@LaunchedEffect
+            }
             h.map.moveCamera(CameraUpdateFactory.paddingTo(0.0, 0.0, 0.0, 0.0))
             h.map.easeCamera(CameraUpdateFactory.newCameraPosition(before), 600)
             cameraBeforeFocus = null
@@ -328,27 +360,100 @@ fun MapScreen(
         }
     }
 
-    // Bottom sheet: a stop's board or the focused trip.
-    val sheetState = rememberStandardBottomSheetState(initialValue = SheetValue.Hidden, skipHiddenState = false)
-    val scaffoldState = rememberBottomSheetScaffoldState(bottomSheetState = sheetState)
-    val sheet = model.sheet
-    LaunchedEffect(sheet) {
-        if (sheet != null) {
-            if (sheetState.currentValue == SheetValue.Hidden) sheetState.partialExpand()
-        } else if (sheetState.currentValue != SheetValue.Hidden) {
-            sheetState.hide()
-        }
+    // The trip planner: plan whenever start, destination or time change (1 call).
+    val locate: suspend () -> Coordinate? = {
+        if (nearby.here == null) nearby.locateAndLoad().join()
+        nearby.here
     }
-    LaunchedEffect(sheetState) {
-        snapshotFlow { sheetState.currentValue }.drop(1).collect {
-            if (it == SheetValue.Hidden && model.sheet != null) model.closeSheet()
-        }
+    LaunchedEffect(planner.query) { planner.planIfNeeded(locate) }
+    LaunchedEffect(handle, focus != null, planning) {
+        val h = handle ?: return@LaunchedEffect
+        MapLayers.setMode(
+            h.style,
+            when {
+                focus != null -> MapLayers.Mode.TRIP
+                planning -> MapLayers.Mode.PLAN
+                else -> MapLayers.Mode.NETWORK
+            },
+        )
     }
-    BackHandler(enabled = sheet != null) { model.closeSheet() }
+    // Draw the shown connection and frame it above the sheet; afterwards the
+    // map goes back to where it was.
+    val shown = planner.shown
+    val destination = planner.query?.to
+    fun framePlan(h: MapHandle) {
+        val to = destination ?: return
+        val route = when (shown) {
+            is TripPlanner.Shown.Connection -> shown.journey.legs.flatMap { it.path }
+            is TripPlanner.Shown.OnFoot -> shown.walk.path
+            null -> emptyList()
+        }
+        val start = (planner.origin ?: planner.query?.from)?.coordinate ?: nearby.here
+        val bounds = (route + listOfNotNull(start, to.coordinate)).bounds(marginM = 150.0) // never closer than a few streets
+        val edge = edgePx.toInt()
+        h.map.easeCamera(
+            CameraUpdateFactory.newLatLngBounds(bounds, edge, statusBarPx + edge, edge, coveredPx.toInt() + edge / 2),
+            700,
+        )
+        isFramed = true
+    }
+    LaunchedEffect(isSmallSheet) {
+        val h = handle ?: return@LaunchedEffect
+        if (isFramed && focus == null) framePlan(h)
+    }
+    val destinationName = if (destination == null) "" else placeTitle(destination)
+    var wasPlanning by remember { mutableStateOf(false) }
+    LaunchedEffect(handle, shown, planner.origin, destination, focus == null) {
+        val h = handle ?: return@LaunchedEffect
+        if (destination == null && !wasPlanning) return@LaunchedEffect
+        val start = planner.origin ?: planner.query?.from
+        MapLayers.setPlan(h.style, shown, start?.takeIf { it.kind != Place.Kind.HERE }?.coordinate, destination, destinationName)
+        if (focus != null) return@LaunchedEffect
+        if (destination == null) {
+            wasPlanning = false
+            h.map.moveCamera(CameraUpdateFactory.paddingTo(0.0, 0.0, 0.0, 0.0))
+            model.camera?.let {
+                val before = CameraPosition.Builder().target(LatLng(it.latitude, it.longitude)).zoom(it.zoom).bearing(it.bearing).build()
+                h.map.easeCamera(CameraUpdateFactory.newCameraPosition(before), 600)
+            }
+            return@LaunchedEffect
+        }
+        wasPlanning = true
+        model.hasCentred = true
+        framePlan(h)
+    }
 
-    BottomSheetScaffold(
-        scaffoldState = scaffoldState,
-        sheetPeekHeight = sheetPeek,
+    // Bottom sheet: a stop's board, the focused trip or the plan.
+    LaunchedEffect(sheet) {
+        val wasPlan = lastSheet == MapModel.Sheet.Plan
+        lastSheet = sheet
+        when {
+            sheet == null -> sheetState.animateTo(SheetSize.HIDDEN)
+            // a ride opened from the plan: it's on the map
+            wasPlan && sheet is MapModel.Sheet.TripSheet -> sheetState.animateTo(SheetSize.HALF)
+            sheetState.target == SheetSize.HIDDEN || sheetState.target == SheetSize.SMALL -> sheetState.animateTo(SheetSize.HALF)
+        }
+    }
+    // A stop's board closes when dragged down; a trip and the plan only get small.
+    LaunchedEffect(sheetState) {
+        snapshotFlow { sheetState.size }.drop(1).collect {
+            if (it == SheetSize.HIDDEN && model.sheet != null) model.closeSheet()
+        }
+    }
+    BackHandler(enabled = sheet != null) {
+        // from a connection's steps back to the list first
+        if (sheet == MapModel.Sheet.Plan && planner.open != null) planner.open = null else model.closeSheet()
+    }
+
+    MapSheet(
+        state = sheetState,
+        sizes = when (sheet) {
+            null -> setOf(SheetSize.HIDDEN, SheetSize.SMALL, SheetSize.HALF, SheetSize.FULL)
+            is MapModel.Sheet.StopBoard -> setOf(SheetSize.HIDDEN, SheetSize.HALF, SheetSize.FULL)
+            else -> setOf(SheetSize.SMALL, SheetSize.HALF, SheetSize.FULL)
+        },
+        smallPx = smallSheetPx,
+        halfPx = halfSheetPx,
         sheetContent = {
             when (sheet) {
                 is MapModel.Sheet.StopBoard -> StopSheetContent(
@@ -364,9 +469,7 @@ fun MapScreen(
                 is MapModel.Sheet.TripSheet -> focus?.let { session ->
                     TripSheetContent(
                         session = session,
-                        // the sheet is as tall as the screen, so its offset is
-                        // what's below; it has none before its first layout
-                        hiddenPx = { runCatching { sheetState.requireOffset() }.getOrDefault(0f) },
+                        sheet = sheetState,
                         onClose = { model.closeSheet() },
                         onToggleFollow = {
                             session.following = !session.following
@@ -381,6 +484,15 @@ fun MapScreen(
                         },
                     )
                 }
+                MapModel.Sheet.Plan -> PlanSheetContent(
+                    planner = planner,
+                    here = nearby.here,
+                    locate = locate,
+                    sheet = sheetState,
+                    onEdit = { model.searching = it },
+                    onOpenRide = { model.openTrip(it, fromPlan = true) },
+                    onClose = model::closeSheet,
+                )
                 null -> Spacer(Modifier.height(1.dp))
             }
         },
@@ -388,7 +500,8 @@ fun MapScreen(
         Box(Modifier.fillMaxSize()) {
             AndroidView(factory = { mapView }, modifier = Modifier.fillMaxSize())
 
-            if (model.radarOn && focus == null) {
+            val isPlainMap = focus == null && !planning
+            if (model.radarOn && isPlainMap) {
                 RadarStatus(
                     count = model.vehicles.size,
                     loading = model.radarLoading,
@@ -399,7 +512,11 @@ fun MapScreen(
                 )
             }
 
-            if (focus == null) {
+            if (isPlainMap) {
+                WhereToBar(
+                    onClick = { model.searching = PlaceField.TO },
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(12.dp),
+                )
                 Column(
                     Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -432,6 +549,13 @@ fun MapScreen(
             }
         }
     }
+}
+
+/** The box around some points, with [marginM] metres to spare on every side. */
+private fun List<Coordinate>.bounds(marginM: Double): LatLngBounds {
+    val lat = marginM / 111_320
+    val lon = lat / cos(Math.toRadians(first().latitude))
+    return LatLngBounds.from(maxOf { it.latitude } + lat, maxOf { it.longitude } + lon, minOf { it.latitude } - lat, minOf { it.longitude } - lon)
 }
 
 /** Forward the screen's lifecycle to the MapView (start/resume/pause/stop/destroy). */

@@ -51,7 +51,7 @@ import kotlinx.coroutines.withContext
  * Accents and S/U prefixes are ignored; with an empty query it lists
  * [suggestions] and then the stops nearest to [here].
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StopSearch(
     here: Coordinate?,
@@ -150,7 +150,20 @@ private fun SectionLabel(text: String) {
     )
 }
 
+/** A stop's lines in a search result. */
 @OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun StopBadges(badges: List<com.mohitkyadav.whybvg.core.Line>) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        maxLines = 2,
+        modifier = Modifier.padding(top = 4.dp),
+    ) {
+        badges.take(12).forEach { LineBadge(it, compact = true) }
+    }
+}
+
 @Composable
 private fun ResultRow(
     name: String,
@@ -162,16 +175,7 @@ private fun ResultRow(
     ListItem(
         headlineContent = { Text(displayName(name), maxLines = 1) },
         supportingContent = if (badges.isEmpty()) null else {
-            {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                    maxLines = 2,
-                    modifier = Modifier.padding(top = 4.dp),
-                ) {
-                    badges.take(12).forEach { LineBadge(it, compact = true) }
-                }
-            }
+            { StopBadges(badges) }
         },
         trailingContent = when {
             isAdded -> {

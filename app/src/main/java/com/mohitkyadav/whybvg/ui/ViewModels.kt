@@ -12,6 +12,7 @@ import com.mohitkyadav.whybvg.core.DepartureBoards
 import com.mohitkyadav.whybvg.core.LocationProvider
 import com.mohitkyadav.whybvg.core.MapStops
 import com.mohitkyadav.whybvg.core.Movement
+import com.mohitkyadav.whybvg.core.Place
 import com.mohitkyadav.whybvg.core.Stop
 import com.mohitkyadav.whybvg.core.StopCatalog
 import com.mohitkyadav.whybvg.core.StopLookup
@@ -211,6 +212,8 @@ class MapModel(app: Application) : AndroidViewModel(app) {
     sealed interface Sheet {
         data class StopBoard(val stop: Stop) : Sheet
         data class TripSheet(val ref: TripRef) : Sheet
+        /** The trip planner's connections. */
+        data object Plan : Sheet
     }
 
     data class Camera(val latitude: Double, val longitude: Double, val zoom: Double, val bearing: Double)
@@ -223,8 +226,17 @@ class MapModel(app: Application) : AndroidViewModel(app) {
     val boards = DepartureBoards()
     /** Temporary stops and current modes, from the live API. */
     val stops = MapStops()
+    /** The plain map's camera (not a followed trip's or a plan's). */
     var camera: Camera? = null
     var hasCentred = false
+
+    // Trip planner ("Where to?")
+    val planner = TripPlanner()
+    val savedPlaces = Store(app).let { store -> SavedPlaces(store.savedPlaces) { store.savedPlaces = it } }
+    /** The search that's open, for either end of a trip. */
+    var searching by mutableStateOf<PlaceField?>(null)
+    /** The focused trip was opened from the plan: closing it goes back there. */
+    private var returnToPlan = false
 
     // Radar
     var radarOn by mutableStateOf(false)
@@ -247,21 +259,40 @@ class MapModel(app: Application) : AndroidViewModel(app) {
 
     fun openStop(stop: Stop) {
         endFocus()
+        planner.clear()
         sheet = Sheet.StopBoard(stop)
     }
 
-    fun openTrip(ref: TripRef) {
+    /** Follow a trip; [fromPlan]: it's a ride of the planned connection. */
+    fun openTrip(ref: TripRef, fromPlan: Boolean = false) {
+        if (!fromPlan) planner.clear()
         if (focus?.ref?.id != ref.id) focus = FocusSession(ref)
+        returnToPlan = fromPlan
         sheet = Sheet.TripSheet(ref)
     }
 
+    /** A search result (null: "My location") for one end of the trip. */
+    fun pick(field: PlaceField, place: Place?) {
+        searching = null
+        if (field == PlaceField.FROM) planner.startFrom(place) else planner.goTo(place ?: return)
+        sheet = Sheet.Plan
+    }
+
+    /** Close the sheet and what it's about; a ride opened from the plan goes back to it. */
     fun closeSheet() {
+        if (returnToPlan) {
+            endFocus()
+            sheet = Sheet.Plan
+            return
+        }
         sheet = null
         endFocus()
+        planner.clear()
     }
 
     private fun endFocus() {
         focus = null
+        returnToPlan = false
     }
 
     fun toggleRadar() {

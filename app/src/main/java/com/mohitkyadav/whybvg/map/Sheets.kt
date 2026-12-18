@@ -1,6 +1,9 @@
 package com.mohitkyadav.whybvg.map
 
 import android.text.format.DateFormat
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
@@ -15,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -43,17 +47,18 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
@@ -62,6 +67,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.mohitkyadav.whybvg.R
@@ -70,9 +76,11 @@ import com.mohitkyadav.whybvg.core.DepartureBoards
 import com.mohitkyadav.whybvg.core.Disruption
 import com.mohitkyadav.whybvg.core.Line
 import com.mohitkyadav.whybvg.core.Stop
+import com.mohitkyadav.whybvg.core.StopPair
 import com.mohitkyadav.whybvg.core.Stopover
 import com.mohitkyadav.whybvg.core.TripRef
 import com.mohitkyadav.whybvg.core.TripRoute
+import com.mohitkyadav.whybvg.core.around
 import com.mohitkyadav.whybvg.core.displayName
 import com.mohitkyadav.whybvg.core.progress
 import com.mohitkyadav.whybvg.ui.BoardBody
@@ -89,6 +97,7 @@ import com.mohitkyadav.whybvg.ui.platformLabel
 import com.mohitkyadav.whybvg.ui.productIcon
 import com.mohitkyadav.whybvg.ui.rememberNow
 import com.mohitkyadav.whybvg.ui.transit
+import java.time.Instant
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
@@ -183,7 +192,7 @@ private fun DistanceLine(stop: Stop, here: Coordinate?) {
  * below the screen, so the list can scroll its last items into view. Read
  * while measuring, so dragging the sheet doesn't recompose the list.
  */
-private class SheetListPadding(
+internal class SheetListPadding(
     private val base: Dp,
     private val density: Density,
     private val hiddenPx: () -> Float,
@@ -194,20 +203,28 @@ private class SheetListPadding(
     override fun calculateBottomPadding(): Dp = base + with(density) { hiddenPx().coerceAtLeast(0f).toDp() }
 }
 
+/** The height of a stop in the trip sheet. */
+private val STOP_ROW = 54.dp
+
+/** The trip sheet at its smallest: handle (48), header (56), two stops and a little room. */
+val SMALL_SHEET = 48.dp + 56.dp + STOP_ROW * 2 + 8.dp
+
 /**
- * The focused vehicle's trip: header, disruptions and the stop timeline.
- * [hiddenPx]: how much of the sheet is currently below the screen.
+ * The focused vehicle's trip: header, disruptions and the stop timeline. With
+ * the sheet at its smallest, the timeline gives way to two stops: the one the
+ * vehicle is at (or just left) and the next.
  */
 @Composable
-fun TripSheetContent(session: FocusSession, hiddenPx: () -> Float, onClose: () -> Unit, onToggleFollow: () -> Unit) {
+fun TripSheetContent(session: FocusSession, sheet: MapSheetState, onClose: () -> Unit, onToggleFollow: () -> Unit) {
     val trip = session.trip
     val ref = session.ref
     val line = trip?.line ?: ref.line
     val now = session.now
     val listState = rememberLazyListState()
     val density = LocalDensity.current
-    val currentHiddenPx by rememberUpdatedState(hiddenPx)
-    val listPadding = remember(density) { SheetListPadding(24.dp, density) { currentHiddenPx() } }
+    val listPadding = remember(density, sheet) { SheetListPadding(24.dp, density) { sheet.hiddenPx } }
+    val isSmall by remember(sheet) { derivedStateOf { sheet.openness == 0f } }
+    val showsPair by remember(sheet) { derivedStateOf { sheet.openness < 0.5f } }
     var scrolled by remember(ref.id) { mutableStateOf(false) }
 
     val stops = trip?.stopovers.orEmpty()
@@ -258,28 +275,42 @@ fun TripSheetContent(session: FocusSession, hiddenPx: () -> Float, onClose: () -
         }
 
         when {
-            trip != null -> LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), contentPadding = listPadding) {
-                if (notices.isNotEmpty()) {
-                    item(key = "notices") { DisruptionCard(notices, Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) }
+            trip != null -> Box(Modifier.fillMaxSize()) {
+                // while dragged between small and half open, one fades into the other
+                if (showsPair) {
+                    val pair = remember(trip, progress) { stops.around(progress) }
+                    if (pair != null) {
+                        StopPairView(stops, pair, line, ref.stopId, Modifier.graphicsLayer { alpha = 1f - sheet.openness * 2 })
+                    }
                 }
-                itemsIndexed(stops, key = { i, _ -> i }) { i, s ->
-                    StopoverRow(
-                        stopover = s,
-                        line = line,
-                        isFirst = i == 0,
-                        isLast = i == stops.lastIndex,
-                        isPast = i < firstUnpassed,
-                        isNext = i == vehicleAt,
-                        isYours = s.stop.id == ref.stopId,
-                    )
-                }
-                item(key = "footer") {
-                    Text(
-                        stringResource(R.string.trip_footer),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
-                    )
+                if (isSmall) return@Box
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize().graphicsLayer { alpha = sheet.openness * 2 - 1f },
+                    contentPadding = listPadding,
+                ) {
+                    if (notices.isNotEmpty()) {
+                        item(key = "notices") { DisruptionCard(notices, Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) }
+                    }
+                    itemsIndexed(stops, key = { i, _ -> i }) { i, s ->
+                        StopoverRow(
+                            stopover = s,
+                            line = line,
+                            isFirst = i == 0,
+                            isLast = i == stops.lastIndex,
+                            isPast = i < firstUnpassed,
+                            isNext = i == vehicleAt,
+                            isYours = s.stop.id == ref.stopId,
+                        )
+                    }
+                    item(key = "footer") {
+                        Text(
+                            stringResource(R.string.trip_footer),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+                        )
+                    }
                 }
             }
             session.error != null -> Row(
@@ -292,6 +323,101 @@ fun TripSheetContent(session: FocusSession, hiddenPx: () -> Float, onClose: () -
             else -> Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator()
             }
+        }
+    }
+}
+
+private val VEHICLE_DOT = 26.dp
+
+/** The vehicle on the stop track. */
+@Composable
+private fun VehicleDot(line: Line, modifier: Modifier = Modifier) {
+    Box(
+        modifier.size(VEHICLE_DOT).background(line.badgeColors.second, CircleShape).border(2.dp, Color.White, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(productIcon(line.product), null, tint = Color.White, modifier = Modifier.size(15.dp))
+    }
+}
+
+/** Two stops as in the timeline, with the vehicle on the track between them. */
+@Composable
+private fun StopPairView(stops: List<Stopover>, pair: StopPair, line: Line, yourStop: String?, modifier: Modifier = Modifier) {
+    val fraction by animateFloatAsState(pair.fraction.toFloat(), tween(1000, easing = LinearEasing), label = "vehicle")
+    Box(modifier.fillMaxWidth()) {
+        Column {
+            listOfNotNull(pair.top, pair.bottom).forEach { i ->
+                StopoverRow(
+                    stopover = stops[i],
+                    line = line,
+                    isFirst = i == 0,
+                    isLast = i == stops.lastIndex,
+                    isPast = i == pair.top && pair.topPassed,
+                    isNext = false,
+                    isYours = stops[i].stop.id == yourStop,
+                )
+            }
+        }
+        // on the rows' dots: their padding, time column, gap and half the track
+        val x = 16.dp + timeColumnWidth() + 12.dp + 14.dp
+        VehicleDot(
+            line,
+            Modifier.offset {
+                IntOffset(
+                    (x - VEHICLE_DOT / 2).roundToPx(),
+                    ((STOP_ROW - VEHICLE_DOT) / 2 + STOP_ROW * fraction).roundToPx(),
+                )
+            },
+        )
+        if (pair.arrived) {
+            Text(
+                stringResource(R.string.arrived),
+                style = MaterialTheme.typography.labelMedium,
+                color = line.badgeColors.first,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 16.dp, bottom = 16.dp)
+                    .background(line.badgeColors.second, CircleShape)
+                    .padding(horizontal = 10.dp, vertical = 3.dp),
+            )
+        }
+    }
+}
+
+/** Room for "10:49 AM", growing with the system font size. */
+@Composable
+internal fun timeColumnWidth(): Dp = 60.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.5f)
+
+/** A live time coloured by its delay, with the planned one struck through below it. */
+@Composable
+internal fun ExpectedTime(expected: Instant?, planned: Instant?, delay: Int, alignment: Alignment.Horizontal, modifier: Modifier = Modifier) {
+    val is24Hour = DateFormat.is24HourFormat(LocalContext.current)
+    Column(modifier, horizontalAlignment = alignment) {
+        if (expected != null) {
+            Text(
+                clock(expected),
+                // "10:49 AM" needs smaller text than "10:49" to fit on one line
+                style = if (is24Hour) MaterialTheme.typography.labelLarge else MaterialTheme.typography.labelMedium,
+                maxLines = 1,
+                softWrap = false,
+                fontWeight = if (delay == 0) FontWeight.Medium else FontWeight.Bold,
+                color = when {
+                    delay >= 5 -> transit.veryLate
+                    delay > 0 -> transit.late
+                    delay < 0 -> transit.early
+                    else -> MaterialTheme.colorScheme.onSurface
+                },
+            )
+        }
+        if (delay != 0 && planned != null) {
+            Text(
+                clock(planned),
+                style = MaterialTheme.typography.labelSmall,
+                maxLines = 1,
+                softWrap = false,
+                textDecoration = TextDecoration.LineThrough,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }
@@ -309,43 +435,17 @@ private fun StopoverRow(
 ) {
     val tint = line.badgeColors.second
     val surface = MaterialTheme.colorScheme.surface
-    val is24Hour = DateFormat.is24HourFormat(LocalContext.current)
-    val fontScale = LocalDensity.current.fontScale.coerceIn(1f, 1.5f)
     Row(
-        Modifier.fillMaxWidth().height(54.dp).alpha(if (isPast) 0.45f else 1f).padding(horizontal = 16.dp),
+        Modifier.fillMaxWidth().height(STOP_ROW).alpha(if (isPast) 0.45f else 1f).padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.width(60.dp * fontScale), horizontalAlignment = Alignment.End) {
-            val delay = if (stopover.cancelled) 0 else stopover.delayMinutes
-            val expected = if (stopover.cancelled) stopover.plannedTime else stopover.time
-            if (expected != null) {
-                Text(
-                    clock(expected),
-                    // "10:49 AM" needs smaller text than "10:49" to fit on one line
-                    style = if (is24Hour) MaterialTheme.typography.labelLarge else MaterialTheme.typography.labelMedium,
-                    maxLines = 1,
-                    softWrap = false,
-                    fontWeight = if (delay == 0) FontWeight.Medium else FontWeight.Bold,
-                    color = when {
-                        delay >= 5 -> transit.veryLate
-                        delay > 0 -> transit.late
-                        delay < 0 -> transit.early
-                        else -> MaterialTheme.colorScheme.onSurface
-                    },
-                )
-            }
-            val planned = stopover.plannedTime
-            if (delay != 0 && planned != null) {
-                Text(
-                    clock(planned),
-                    style = MaterialTheme.typography.labelSmall,
-                    maxLines = 1,
-                    softWrap = false,
-                    textDecoration = TextDecoration.LineThrough,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
+        ExpectedTime(
+            expected = if (stopover.cancelled) stopover.plannedTime else stopover.time,
+            planned = stopover.plannedTime,
+            delay = if (stopover.cancelled) 0 else stopover.delayMinutes,
+            alignment = Alignment.End,
+            modifier = Modifier.width(timeColumnWidth()),
+        )
         Spacer(Modifier.width(12.dp))
         Box(Modifier.width(28.dp).fillMaxHeight(), contentAlignment = Alignment.Center) {
             Canvas(Modifier.fillMaxSize()) {
@@ -355,12 +455,7 @@ private fun StopoverRow(
                 if (!isLast) drawLine(tint, Offset(x, size.height / 2), Offset(x, size.height), w)
             }
             if (isNext) {
-                Box(
-                    Modifier.size(26.dp).background(tint, CircleShape).border(2.dp, Color.White, CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(productIcon(line.product), null, tint = Color.White, modifier = Modifier.size(15.dp))
-                }
+                VehicleDot(line)
             } else {
                 Box(
                     Modifier

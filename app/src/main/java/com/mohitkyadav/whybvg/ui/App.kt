@@ -146,5 +146,19 @@ fun App(deepLinkStop: String?, onDeepLinkHandled: () -> Unit) {
         }
     }
 
+    // "Where to?" covers everything, the tabs included.
+    map.searching?.let { field ->
+        // a Box, as a Surface would force its height onto the search field
+        Box(Modifier.fillMaxSize()) {
+            PlaceSearch(
+                field = field,
+                here = nearby.here,
+                saved = map.savedPlaces,
+                onPick = { map.pick(field, it) },
+                onClose = { map.searching = null },
+            )
+        }
+    }
+
     UpdateDialog(update)
 }

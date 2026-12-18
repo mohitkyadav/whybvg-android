@@ -58,6 +58,27 @@ fun Trip.hasArrived(now: Instant): Boolean = when (val p = stopovers.progress(no
 }
 
 /**
+ * The two stops around a vehicle, for the small trip sheet: the one it's at
+ * or just left ([top]) and the next ([bottom]), with the vehicle [fraction]
+ * of the way between them.
+ */
+data class StopPair(val top: Int, val bottom: Int?, val fraction: Double, val topPassed: Boolean, val arrived: Boolean = false)
+
+fun List<Stopover>.around(progress: TripProgress?): StopPair? {
+    progress ?: return null
+    val last = lastServed ?: return null
+    if (progress is TripProgress.Between) return StopPair(progress.from, progress.to, progress.fraction, topPassed = true)
+    val at = progress.currentOrNext
+    if (at != null && (at != last || progress is TripProgress.NotStarted)) {
+        return StopPair(at, (at + 1..lastIndex).firstOrNull { !this[it].cancelled }, 0.0, topPassed = false)
+    }
+    // the final stop: the one before it above, the vehicle on the last
+    val previous = (last - 1 downTo 0).firstOrNull { !this[it].cancelled }
+        ?: return StopPair(last, null, 0.0, topPassed = false, arrived = true)
+    return StopPair(previous, last, 1.0, topPassed = true, arrived = true)
+}
+
+/**
  * A trip's route shape with each stop's place along it, so the vehicle can
  * be drawn on the track (not cutting corners) between two stops.
  */
