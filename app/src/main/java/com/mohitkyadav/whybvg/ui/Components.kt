@@ -1,7 +1,10 @@
 package com.mohitkyadav.whybvg.ui
 
 import android.content.Context
+import android.os.Build
 import android.text.format.DateFormat
+import android.view.HapticFeedbackConstants
+import android.view.View
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -33,6 +36,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -49,7 +53,6 @@ import com.mohitkyadav.whybvg.R
 import com.mohitkyadav.whybvg.core.ApiException
 import com.mohitkyadav.whybvg.core.Line
 import com.mohitkyadav.whybvg.core.LocationProvider
-import kotlinx.coroutines.delay
 import java.text.NumberFormat
 import java.time.Instant
 import java.time.ZoneId
@@ -57,6 +60,7 @@ import java.time.format.DateTimeFormatter
 import kotlin.math.log10
 import kotlin.math.pow
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 
 /** Line badges grow with the system font size, up to 1.5×, so directions keep their room. */
 @Composable
@@ -229,6 +233,25 @@ fun formatClock(context: Context, instant: Instant): String {
 
 @Composable
 fun clock(instant: Instant): String = formatClock(LocalContext.current, instant)
+
+/** "28 Dec", in the app's language. */
+@Composable
+fun shortDay(instant: Instant): String {
+    val locale = LocalConfiguration.current.locales[0]
+    return DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "dMMM"), locale)
+        .withZone(ZoneId.systemDefault()).format(instant)
+}
+
+/** The light tick of a switch, for a ☆ turned on or off. */
+fun View.tickToggle(on: Boolean) {
+    performHapticFeedback(
+        when {
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE -> HapticFeedbackConstants.CONTEXT_CLICK
+            on -> HapticFeedbackConstants.TOGGLE_ON
+            else -> HapticFeedbackConstants.TOGGLE_OFF
+        },
+    )
+}
 
 /** A sentence for what went wrong (says what happened, not what to do). */
 @Composable

@@ -61,10 +61,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -96,6 +98,7 @@ import com.mohitkyadav.whybvg.ui.formatDistance
 import com.mohitkyadav.whybvg.ui.platformLabel
 import com.mohitkyadav.whybvg.ui.productIcon
 import com.mohitkyadav.whybvg.ui.rememberNow
+import com.mohitkyadav.whybvg.ui.tickToggle
 import com.mohitkyadav.whybvg.ui.transit
 import java.time.Instant
 import kotlin.math.roundToInt
@@ -116,6 +119,7 @@ fun StopSheetContent(
     // Load on demand (1 call; skipped if loaded in the last minute).
     LaunchedEffect(stop.id) { boards.ensureLoaded(stop.id) }
     val board = boards.board(stop.id)
+    val view = LocalView.current
 
     LazyColumn(Modifier.fillMaxWidth().fillMaxHeight(), contentPadding = PaddingValues(bottom = 24.dp)) {
         item(key = "header") {
@@ -129,6 +133,7 @@ fun StopSheetContent(
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold,
                         maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
                     )
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         StopLogos(stop, size = 22.dp)
@@ -144,7 +149,7 @@ fun StopSheetContent(
                         Icon(Icons.Filled.Refresh, stringResource(R.string.refresh))
                     }
                 }
-                IconToggleButton(checked = isFavourite, onCheckedChange = { onToggleFavourite() }) {
+                IconToggleButton(checked = isFavourite, onCheckedChange = { view.tickToggle(it); onToggleFavourite() }) {
                     if (isFavourite) {
                         Icon(Icons.Filled.Star, stringResource(R.string.remove_favourite), tint = MaterialTheme.colorScheme.primary)
                     } else {
@@ -474,6 +479,7 @@ private fun StopoverRow(
                 color = if (isYours) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                 textDecoration = if (stopover.cancelled) TextDecoration.LineThrough else null,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
             if (stopover.cancelled) {
                 Text(stringResource(R.string.stop_cancelled), style = MaterialTheme.typography.labelSmall, color = transit.veryLate)

@@ -3,6 +3,7 @@ package com.mohitkyadav.whybvg.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -39,9 +40,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mohitkyadav.whybvg.R
 import com.mohitkyadav.whybvg.core.Coordinate
+import com.mohitkyadav.whybvg.core.Timetables
 import com.mohitkyadav.whybvg.core.TripRef
 import com.mohitkyadav.whybvg.core.displayName
 import sh.calvin.reorderable.ReorderableItem
@@ -121,6 +124,18 @@ fun FavouritesScreen(model: FavouritesModel, here: Coordinate?, onOpenTrip: (Tri
     }
 }
 
+/** Whether a stop's departures also work offline. */
+@Composable
+private fun timetableStatus(timetables: Timetables, id: String): String {
+    val until = timetables.until(id)
+    return when {
+        timetables.downloading == id -> stringResource(R.string.timetable_saving)
+        until != null -> stringResource(R.string.timetable_until, shortDay(until))
+        id in timetables.queue -> stringResource(R.string.timetable_queued)
+        else -> stringResource(R.string.timetable_later)
+    }
+}
+
 /** Reorder by dragging the handle; remove with the bin. */
 @Composable
 private fun EditList(model: FavouritesModel, modifier: Modifier) {
@@ -137,9 +152,12 @@ private fun EditList(model: FavouritesModel, modifier: Modifier) {
                 val elevation by animateDpAsState(if (dragging) 6.dp else 0.dp, label = "drag")
                 Surface(shadowElevation = elevation, modifier = Modifier.fillMaxWidth()) {
                     ListItem(
-                        headlineContent = { Text(displayName(stop.name), maxLines = 1) },
-                        supportingContent = if (stop.logos.isEmpty()) null else {
-                            { StopLogos(stop, Modifier.padding(top = 4.dp)) }
+                        headlineContent = { Text(displayName(stop.name), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        supportingContent = {
+                            Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                if (stop.logos.isNotEmpty()) StopLogos(stop)
+                                Text(timetableStatus(model.timetables, stop.id), style = MaterialTheme.typography.bodySmall)
+                            }
                         },
                         leadingContent = {
                             IconButton(onClick = {}, modifier = Modifier.draggableHandle()) {

@@ -86,6 +86,7 @@ fun App(deepLinkStop: String?, onDeepLinkHandled: () -> Unit) {
     }
     LifecycleEventEffect(Lifecycle.Event.ON_START) {
         update.check() // GitHub releases, at most every ten minutes
+        favourites.refreshTimetables()
         if (wasInBackground) {
             wasInBackground = false
             if (LocationProvider.hasPermission(context)) nearby.locateAndLoad()

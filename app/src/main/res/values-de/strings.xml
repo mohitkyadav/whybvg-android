@@ -32,6 +32,13 @@
     <string name="updated_ago_pull">Vor %1$d Min. aktualisiert · zum Aktualisieren nach unten ziehen</string>
     <string name="offline_title">Echtzeitdaten antworten nicht</string>
     <string name="offline_body">Letzte Daten als Fahrplanzeiten; Verspätungen werden nicht angezeigt. Zum erneuten Versuchen nach unten ziehen.</string>
+    <string name="offline_timetable_title">Offline · gespeicherter Fahrplan</string>
+    <string name="offline_timetable_body">Echtzeitdaten antworten nicht. Planzeiten aus dem Fahrplan vom %1$s; Verspätungen werden nicht angezeigt. Zum erneuten Versuchen nach unten ziehen.</string>
+    <string name="fetching_live">Fahrplanzeiten · Echtzeitdaten werden geladen…</string>
+    <string name="timetable_until">Offline-Fahrplan bis %1$s</string>
+    <string name="timetable_saving">Offline-Fahrplan wird gespeichert…</string>
+    <string name="timetable_queued">Offline-Fahrplan: wartet auf den Download</string>
+    <string name="timetable_later">Offline-Fahrplan: beim nächsten Öffnen der App</string>
     <string name="min_short">Min.</string>
     <string name="now">jetzt</string>
     <string name="cancelled">Fällt aus</string>

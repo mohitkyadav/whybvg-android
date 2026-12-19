@@ -32,6 +32,13 @@
     <string name="updated_ago_pull">Atualizado há %1$d min · puxe para baixo para atualizar</string>
     <string name="offline_title">Os dados em tempo real não respondem</string>
     <string name="offline_body">Mostrando os últimos dados como horários previstos; atrasos não aparecem. Puxe para baixo para tentar novamente.</string>
+    <string name="offline_timetable_title">Offline · horários salvos</string>
+    <string name="offline_timetable_body">Os dados em tempo real não respondem. Horários previstos salvos em %1$s; atrasos não aparecem. Puxe para baixo para tentar novamente.</string>
+    <string name="fetching_live">Horários previstos · carregando dados em tempo real…</string>
+    <string name="timetable_until">Horários offline até %1$s</string>
+    <string name="timetable_saving">Salvando horários offline…</string>
+    <string name="timetable_queued">Horários offline: aguardando download</string>
+    <string name="timetable_later">Horários offline: na próxima vez que abrir o app</string>
     <string name="min_short">min</string>
     <string name="now">agora</string>
     <string name="cancelled">Cancelado</string>

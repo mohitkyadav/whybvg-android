@@ -51,7 +51,9 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mohitkyadav.whybvg.R
 import com.mohitkyadav.whybvg.core.BvgClient
@@ -137,7 +139,7 @@ fun PlaceSearch(
                 onSearch = { keyboard?.hide() },
                 expanded = true,
                 onExpandedChange = { if (!it) onClose() },
-                placeholder = { Text(stringResource(R.string.place_search_hint), maxLines = 1) },
+                placeholder = { Text(stringResource(R.string.place_search_hint), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 leadingIcon = {
                     IconButton(onClick = onClose) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
@@ -234,16 +236,17 @@ private fun PlaceRow(
     onClick: () -> Unit,
     onToggleSaved: () -> Unit,
 ) {
+    val view = LocalView.current
     val subtitle = place.subtitle
     val badges = entry?.badges.orEmpty()
     ListItem(
-        headlineContent = { Text(place.title, maxLines = 1) },
+        headlineContent = { Text(place.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         supportingContent = when {
             badges.isNotEmpty() -> {
                 { StopBadges(badges) }
             }
             subtitle != null -> {
-                { Text(subtitle, maxLines = 1) }
+                { Text(subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             }
             else -> null
         },
@@ -253,7 +256,7 @@ private fun PlaceRow(
                 if (here != null) {
                     Text(formatDistance(TripRoute.metres(here, place.coordinate)), style = MaterialTheme.typography.labelMedium)
                 }
-                IconToggleButton(checked = isSaved, onCheckedChange = { onToggleSaved() }) {
+                IconToggleButton(checked = isSaved, onCheckedChange = { view.tickToggle(it); onToggleSaved() }) {
                     if (isSaved) {
                         Icon(Icons.Filled.Star, stringResource(R.string.forget_place), tint = MaterialTheme.colorScheme.primary)
                     } else {

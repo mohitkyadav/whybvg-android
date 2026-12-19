@@ -122,9 +122,15 @@ data class Departure(
     val time: Instant? get() = realtime ?: plannedWhen
     val warnings: List<Remark> get() = remarks.orEmpty().filter { it.isWarning }
     val delayMinutes: Int get() = Math.round((delay ?: 0) / 60.0).toInt()
+    /** From a saved timetable: there's no live trip behind it. */
+    val isTimetable: Boolean get() = tripId.startsWith(TIMETABLE)
 
     /** Countdown target: planned time when showing scheduled data. */
     fun time(scheduled: Boolean): Instant? = if (scheduled) plannedWhen else time
+
+    companion object {
+        internal const val TIMETABLE = "timetable-"
+    }
 }
 
 /** One row on a board: the next departure of a line in one direction, plus the one after it. */

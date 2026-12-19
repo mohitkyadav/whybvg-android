@@ -6,13 +6,16 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.DeserializationStrategy
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.decodeFromStream
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.SocketTimeoutException
 import java.net.URL
 import java.net.URLEncoder
+import java.time.Instant
 import java.time.temporal.ChronoUnit
 
 /** Why a request failed; the UI turns this into a sentence. */
@@ -101,6 +104,14 @@ object BvgClient {
             .sortedWith(compareBy(nullsLast()) { it.time })
     }
 
+    /** A stop's planned departures for the 24 hours from [from], for [Timetables]. */
+    suspend fun timetable(stopId: String, from: Instant): List<Departure> {
+        val start = from.truncatedTo(ChronoUnit.SECONDS)
+        // without `results` the API stops at 50
+        val url = "$BASE/stops/${enc(stopId)}/departures?when=${enc(start.toString())}&duration=1440&results=10000&remarks=false"
+        return get(url, DeparturesResponse.serializer(), timeoutMs = 45_000).departures.map { it.copy(line = it.line.withFullName()) }
+    }
+
     /** A vehicle's trip with all stops; [polyline] adds the route shape (the bulk of the answer). */
     suspend fun trip(id: String, polyline: Boolean = true): Trip {
         val url = "$BASE/trips/${enc(id)}?stopovers=true&remarks=true&polyline=$polyline"
@@ -115,10 +126,10 @@ object BvgClient {
             .map { it.copy(line = it.line.withFullName()) }
     }
 
-    /** Stops, addresses and places matching what you typed, best first. */
+    /** Stops, addresses and places matching what you typed, best first, those in and around Berlin before others. */
     suspend fun places(query: String, count: Int = 10): List<Place> {
         val url = "$BASE/locations?query=${enc(query)}&results=$count&stops=true&addresses=true&poi=true&linesOfStops=false"
-        return get(url, ListSerializer(ApiPlace.serializer())).mapNotNull { it.place }
+        return get(url, ListSerializer(ApiPlace.serializer())).mapNotNull { it.place }.berlinFirst()
     }
 
     /**
@@ -160,12 +171,7 @@ object BvgClient {
         while (true) {
             try {
                 ApiGate.enter()
-                val body = fetch(url, timeoutMs)
-                return try {
-                    json.decodeFromString(strategy, body)
-                } catch (e: Exception) {
-                    throw ApiException(ApiException.Kind.BAD_DATA, cause = e)
-                }
+                return fetch(url, strategy, timeoutMs)
             } catch (e: ApiException) {
                 val transient = e.kind == ApiException.Kind.OUTAGE || e.kind == ApiException.Kind.NETWORK
                 if (!transient || attempt >= attempts) throw e
@@ -175,7 +181,8 @@ object BvgClient {
         }
     }
 
-    private suspend fun fetch(url: String, timeoutMs: Int): String = withContext(Dispatchers.IO) {
+    @OptIn(ExperimentalSerializationApi::class)
+    private suspend fun <T> fetch(url: String, strategy: DeserializationStrategy<T>, timeoutMs: Int): T = withContext(Dispatchers.IO) {
         val conn = try {
             (URL(url).openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
@@ -197,11 +204,16 @@ object BvgClient {
                 }
                 throw ApiException(if (code >= 500) ApiException.Kind.OUTAGE else ApiException.Kind.HTTP, code)
             }
-            conn.inputStream.bufferedReader().use { it.readText() }
+            // decoded as it arrives: a day's timetable is several MB
+            conn.inputStream.use { json.decodeFromStream(strategy, it) }
         } catch (e: SocketTimeoutException) {
             throw ApiException(ApiException.Kind.NETWORK, cause = e)
         } catch (e: IOException) {
             throw ApiException(ApiException.Kind.NETWORK, cause = e)
+        } catch (e: ApiException) {
+            throw e
+        } catch (e: Exception) {
+            throw ApiException(ApiException.Kind.BAD_DATA, cause = e)
         } finally {
             conn.disconnect()
         }

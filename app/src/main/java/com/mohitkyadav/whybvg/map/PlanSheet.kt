@@ -92,6 +92,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mohitkyadav.whybvg.R
 import com.mohitkyadav.whybvg.core.Coordinate
@@ -237,7 +238,7 @@ private fun Endpoint(field: PlaceField, place: Place?, onEdit: (PlaceField) -> U
         )
         Column {
             Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(title, style = MaterialTheme.typography.bodyLarge, maxLines = 1)
+            Text(title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -581,7 +582,7 @@ private fun WalkCard(walk: TripPlanner.Walk, onClick: () -> Unit) {
 private fun DetailHeader(title: String, onBack: () -> Unit, onClose: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }
-        Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, modifier = Modifier.weight(1f))
+        Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         IconButton(onClick = onClose) { Icon(Icons.Filled.Close, stringResource(R.string.close)) }
     }
 }
@@ -769,6 +770,7 @@ private fun RideStep(leg: Leg, onOpenRide: (TripRef) -> Unit) {
                         color = muted,
                         textDecoration = if (s.cancelled) TextDecoration.LineThrough else null,
                         maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }

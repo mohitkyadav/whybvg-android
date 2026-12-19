@@ -17,6 +17,7 @@ import com.mohitkyadav.whybvg.core.Stop
 import com.mohitkyadav.whybvg.core.StopCatalog
 import com.mohitkyadav.whybvg.core.StopLookup
 import com.mohitkyadav.whybvg.core.Store
+import com.mohitkyadav.whybvg.core.Timetables
 import com.mohitkyadav.whybvg.core.Trip
 import com.mohitkyadav.whybvg.core.TripRef
 import com.mohitkyadav.whybvg.core.TripRoute
@@ -49,7 +50,7 @@ class NearbyModel(app: Application) : AndroidViewModel(app) {
         private set
     var isRefreshing by mutableStateOf(false)
         private set
-    val boards = DepartureBoards()
+    val boards = DepartureBoards(Timetables.get(app)::departures)
 
     private val store = Store(app)
     private var job: Job? = null
@@ -121,7 +122,8 @@ class FavouritesModel(app: Application) : AndroidViewModel(app) {
         private set
     var isRefreshing by mutableStateOf(false)
         private set
-    val boards = DepartureBoards()
+    val timetables = Timetables.get(app)
+    val boards = DepartureBoards(timetables::departures)
 
     private var collapsed = store.collapsed
     /** Set when the app goes to the background; open boards reload once next time. */
@@ -150,6 +152,7 @@ class FavouritesModel(app: Application) : AndroidViewModel(app) {
         stops = stops + stop.copy(distance = null)
         collapsed = collapsed - stop.id
         save()
+        timetables.enqueue(listOf(stop.id))
         viewModelScope.launch { boards.setExpanded(stop.id, true) }
     }
 
@@ -157,6 +160,7 @@ class FavouritesModel(app: Application) : AndroidViewModel(app) {
         stops = stops.filterNot { it.id == id }
         collapsed = collapsed - id
         save()
+        timetables.remove(id)
     }
 
     fun move(from: Int, to: Int) {
@@ -171,6 +175,9 @@ class FavouritesModel(app: Application) : AndroidViewModel(app) {
         store.collapsed = collapsed
         viewModelScope.launch { boards.setExpanded(id, !open) }
     }
+
+    /** Download offline timetables that are missing or 7+ days old. */
+    fun refreshTimetables() = timetables.refreshStale(stops.map { it.id })
 
     fun reloadIfNeeded() {
         if (!needsReload) return
@@ -223,7 +230,7 @@ class MapModel(app: Application) : AndroidViewModel(app) {
 
     var sheet by mutableStateOf<Sheet?>(null)
     /** Boards for stops that are on no other list. */
-    val boards = DepartureBoards()
+    val boards = DepartureBoards(Timetables.get(app)::departures)
     /** Temporary stops and current modes, from the live API. */
     val stops = MapStops()
     /** The plain map's camera (not a followed trip's or a plan's). */

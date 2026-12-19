@@ -98,6 +98,21 @@ data class ApiPlace(
         }
 }
 
+/**
+ * Berlin first, then its surroundings, then the rest, each in the API's
+ * order: it searches all of Germany, so "kottb" also finds Cottbus.
+ */
+internal fun List<Place>.berlinFirst(): List<Place> = sortedBy {
+    val metres = TripRoute.metres(BERLIN, it.coordinate)
+    when {
+        metres <= 20_000 -> 0
+        metres <= 35_000 -> 1 // Potsdam, Oranienburg, Königs Wusterhausen
+        else -> 2
+    }
+}
+
+private val BERLIN = Coordinate(52.5200, 13.4050)
+
 /** When to travel. */
 sealed interface JourneyTime {
     val at: Instant?

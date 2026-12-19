@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -198,7 +199,9 @@ fun BoardBody(board: Board, now: State<Instant>, onOpenTrip: ((TripRef) -> Unit)
                 val t = now.value
                 val notices = remember(departures) { Disruption.collect(departures, Instant.now()) }
                 if (notices.isNotEmpty()) DisruptionCard(notices, Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
-                if (board.isScheduled) OfflineNotice()
+                if (board.isScheduled) {
+                    if (board.isLoading) FetchingNotice() else OfflineNotice(board.timetableFrom)
+                }
                 val outdated = board.isOutdated(t)
                 if (outdated) OutdatedNotice(board.loadedAt!!, t)
                 val groups = DepartureBoards.upcoming(departures, t, board.coveredUntil, board.isScheduled)
@@ -214,7 +217,8 @@ fun BoardBody(board: Board, now: State<Instant>, onOpenTrip: ((TripRef) -> Unit)
                             next = g.next,
                             now = t,
                             scheduled = board.isScheduled,
-                            onClick = onOpenTrip?.let { open -> { open(ref) } },
+                            // a saved timetable's row has no live trip to show
+                            onClick = onOpenTrip?.takeIf { !g.lead.isTimetable }?.let { open -> { open(ref) } },
                         )
                     }
                 }
@@ -254,13 +258,28 @@ private fun OutdatedNotice(loadedAt: Instant, now: Instant) {
     )
 }
 
+/** [timetableFrom]: when the timetable on show was saved; null: it's the last live data. */
 @Composable
-private fun OfflineNotice() {
+private fun OfflineNotice(timetableFrom: Instant?) {
     Notice(
         icon = Icons.Outlined.CloudOff,
-        title = stringResource(R.string.offline_title),
-        body = stringResource(R.string.offline_body),
+        title = stringResource(if (timetableFrom != null) R.string.offline_timetable_title else R.string.offline_title),
+        body = if (timetableFrom != null) {
+            stringResource(R.string.offline_timetable_body, shortDay(timetableFrom))
+        } else {
+            stringResource(R.string.offline_body)
+        },
         color = transit.late,
+    )
+}
+
+/** The saved timetable is on show until live data arrives. */
+@Composable
+private fun FetchingNotice() {
+    Notice(
+        icon = Icons.Outlined.Schedule,
+        title = stringResource(R.string.fetching_live),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 }
 
@@ -348,7 +367,7 @@ fun DepartureRow(
             if (t != null) {
                 val m = Math.round((t.epochSecond - now.epochSecond) / 60.0).toInt()
                 if (m > 0) {
-                    Text(stringResource(R.string.next_in, m), style = MaterialTheme.typography.labelSmall, color = muted, maxLines = 1)
+                    Text(stringResource(R.string.next_in, m), style = MaterialTheme.typography.labelSmall, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
@@ -458,9 +477,9 @@ private fun DisruptionNotice(notice: Disruption) {
         }
         val until = notice.remark.validUntilInstant
         if (expanded && until != null) {
-            val f = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT).withZone(ZoneId.systemDefault())
+            val day = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withZone(ZoneId.systemDefault()).format(until)
             Text(
-                stringResource(R.string.valid_until, f.format(until)),
+                stringResource(R.string.valid_until, "$day, ${clock(until)}"),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

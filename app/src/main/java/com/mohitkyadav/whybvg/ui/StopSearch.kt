@@ -36,6 +36,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mohitkyadav.whybvg.R
 import com.mohitkyadav.whybvg.core.Coordinate
@@ -173,7 +174,7 @@ private fun ResultRow(
     onClick: () -> Unit,
 ) {
     ListItem(
-        headlineContent = { Text(displayName(name), maxLines = 1) },
+        headlineContent = { Text(displayName(name), maxLines = 1, overflow = TextOverflow.Ellipsis) },
         supportingContent = if (badges.isEmpty()) null else {
             { StopBadges(badges) }
         },

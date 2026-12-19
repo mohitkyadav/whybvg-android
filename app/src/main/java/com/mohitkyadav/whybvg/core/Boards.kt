@@ -5,6 +5,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import java.time.Instant
 
 /**
@@ -13,7 +16,11 @@ import java.time.Instant
  * data loads when the app opens or returns, on pull to refresh, and when a
  * board is opened. Mirrors whybvg-ios DepartureBoards.
  */
-class DepartureBoards {
+class DepartureBoards(
+    /** A stop's saved timetable, if it has one. */
+    private val timetable: suspend (String) -> Timetables.Saved? = { null },
+    private val live: suspend (String) -> List<Departure> = { BvgClient.departures(it, WINDOW_MINUTES) },
+) {
     data class Board(
         val stop: Stop,
         /** Null until the first load. */
@@ -22,8 +29,10 @@ class DepartureBoards {
         val isLoading: Boolean = false,
         val isExpanded: Boolean = false,
         val loadedAt: Instant? = null,
-        /** Shown as scheduled times (last data after a failed refresh). */
+        /** Shown as scheduled times (a saved timetable, or the last data after a failed refresh). */
         val isScheduled: Boolean = false,
+        /** When the saved timetable on show was downloaded. */
+        val timetableFrom: Instant? = null,
         /** How far ahead the data reaches (30 min after it was fetched). */
         val coveredUntil: Instant? = null,
     ) {
@@ -101,15 +110,18 @@ class DepartureBoards {
         }
     }
 
-    private suspend fun fetch(id: String) {
-        if (board(id) == null) return
+    private suspend fun fetch(id: String) = coroutineScope {
+        val before = board(id) ?: return@coroutineScope
         update(id) { it.copy(isLoading = true) }
+        // the saved timetable fills the wait for live data
+        val filling = if (before.departures == null || before.isScheduled) launch { showTimetable(id) } else null
         try {
-            val deps = BvgClient.departures(id, WINDOW_MINUTES)
+            val deps = live(id)
+            filling?.cancelAndJoin()
             val now = Instant.now()
             update(id) {
                 it.copy(
-                    departures = deps, error = null, isLoading = false, isScheduled = false,
+                    departures = deps, error = null, isLoading = false, isScheduled = false, timetableFrom = null,
                     loadedAt = now, coveredUntil = now.plusSeconds(WINDOW_MINUTES * 60L),
                 )
             }
@@ -118,8 +130,16 @@ class DepartureBoards {
             update(id) { it.copy(isLoading = false) }
             throw e
         } catch (e: Exception) {
-            // Keep what we had, shown as scheduled times.
+            // The saved timetable, else what we had, shown as scheduled times.
+            if (filling != null) filling.join() else showTimetable(id)
             update(id) { it.copy(isLoading = false, error = e, isScheduled = it.departures != null) }
+        }
+    }
+
+    private suspend fun showTimetable(id: String) {
+        val saved = timetable(id) ?: return
+        update(id) {
+            it.copy(departures = saved.departures, isScheduled = true, timetableFrom = saved.fetchedAt, coveredUntil = saved.until)
         }
     }
 
